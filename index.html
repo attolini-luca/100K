@@ -75,6 +75,9 @@ nav.tabs a[aria-current=page]{background:light-dark(#fff,rgba(255,255,255,.12));
 .tile .rng{position:relative;z-index:1;font-size:12px;font-weight:600;color:var(--soft);margin-top:22px;display:flex;gap:4px;align-items:center;max-width:58%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .val{position:relative;z-index:1;font-size:32px;font-weight:800;line-height:1.05;letter-spacing:-.03em;margin-top:2px;display:flex;align-items:baseline;gap:3px;white-space:nowrap}
 .tile .val small{font-size:12px;font-weight:700;color:var(--soft);letter-spacing:0;text-transform:uppercase}
+.vo2hero{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:center;margin:14px 0 10px;padding:14px;border-radius:24px;background:radial-gradient(120% 120% at 10% 50%,var(--t) 0%,transparent 70%),var(--field)}.vo2hero img{width:84px;height:84px;filter:drop-shadow(0 10px 12px rgba(200,60,110,.25))}.vo2hero b{display:block;font-size:40px;font-weight:800;letter-spacing:-.03em;line-height:1}.vo2hero b small{font-size:13px;font-weight:700;color:var(--soft);letter-spacing:0}.vo2hero span{display:block;font-size:13px;color:var(--soft);font-weight:600;margin-top:4px}.vo2hero em{display:block;font-style:normal;font-size:13px;font-weight:700;color:var(--a);margin-top:4px}
+.vo2bar{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 2px 14px}.vo2bar span{text-align:center}.vo2bar i{display:block;height:8px;border-radius:5px;background:var(--field)}.vo2bar span.on i{background:linear-gradient(90deg,#ff7aa2,#e0244a);box-shadow:0 2px 8px rgba(224,36,74,.35)}.vo2bar small{display:block;font-size:10.5px;font-weight:700;color:var(--soft);margin-top:5px}.vo2bar span.on small{color:var(--ink)}
+.vo2p{font-size:14px;line-height:1.5;color:var(--ink);margin:0 4px 10px}
 .tile .tl .okm{flex:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(160deg,#5fe07f,#2fb350) center/100% no-repeat;box-shadow:0 2px 5px rgba(47,179,80,.35),inset 0 1px 0 rgba(255,255,255,.45);position:relative}.tile .tl .okm::after{content:'';position:absolute;left:6.5px;top:3.5px;width:3.5px;height:7.5px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .tile img.il{position:absolute;right:-6%;top:54%;transform:translateY(-50%) rotate(-4deg);width:min(56%,124px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 12px 14px rgba(30,50,90,.22))}
 .tgt{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid currentColor;flex:none;box-shadow:inset 0 0 0 2px var(--cardSolid),inset 0 0 0 5px currentColor;opacity:.75}
@@ -536,11 +539,11 @@ const num = v => { if (v === '' || v == null) return null; const n = Number(Stri
 const fmt = (n, d = 1) => n == null ? '–' : (Math.round(n * 10 ** d) / 10 ** d).toLocaleString('it-IT');
 
 /* ================= illustrazioni 3D: generate su misura (g_*); avatar Fluent Emoji di Microsoft, licenza MIT ================= */
-const IMG = {shoe: 'g_shoe', kettle: 'g_kettle', dumbbell: 'g_dumbbell', heart: 'g_heart', scale: 'g_scale', bed: 'g_bed', moon: 'g_moon', mountain: 'g_mountain', watch: 'g_watch', stairs: 'g_stairs', flame: 'g_fire', leaf: 'g_sprout', bolt: 'g_bolt', trophy: 'g_trophy', target: 'g_watch', rest: 'g_moon', feet: 'g_feet', sparkles: 'sparkles'};
+const IMG = {shoe: 'g_shoe', kettle: 'g_kettle', dumbbell: 'g_dumbbell', heart: 'g_heart', scale: 'g_scale', bed: 'g_bed', moon: 'g_moon', mountain: 'g_mountain', watch: 'g_watch', lungs: 'g_lungs', stairs: 'g_stairs', flame: 'g_fire', leaf: 'g_sprout', bolt: 'g_bolt', trophy: 'g_trophy', target: 'g_watch', rest: 'g_moon', feet: 'g_feet', sparkles: 'sparkles'};
 const FACES = ['me','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12'];
 let avatar = 'me';
 try { const a = localStorage.getItem('scheda100k-avatar2'); if (FACES.includes(a)) avatar = a; } catch (e) {}
-const AV = '20261129c';
+const AV = '20261129d';
 let avatarImg = null; try { avatarImg = localStorage.getItem('scheda100k-avimg'); } catch (e) {}
 const ico = (name, cls = '') => name === 'avatar' && !avatarImg && !isOwner ? `<img class="${cls}" src="em/anon.png?v=${AV}" alt="" draggable="false">` : name === 'avatar' && avatarImg ? `<img class="${cls}" src="${avatarImg}" alt="" draggable="false">` : `<img class="${cls}" src="em/${name === 'avatar' ? avatar : (/^(g_|m_|f_)/.test(name) ? name : (IMG[name] || 'sparkles'))}.png?v=${AV}" alt="" draggable="false">`;
 
@@ -1380,6 +1383,50 @@ function exSeries(exKey) {
   return out;
 }
 const lastBody = k => { const ks = Object.keys(body).sort().filter(d => num(body[d][k]) != null); return ks.length ? {d: ks[ks.length - 1], v: num(body[ks[ks.length - 1]][k])} : null; };
+/* ================= VO2max: valore dell'orologio, oppure stima da passo e FC delle corse (relazione %FC di riserva ≈ %VO2 di riserva) ================= */
+function vo2Hr() {
+  let mx = num(profile.hrmax) || 0; for (const d of Object.values(logs)) for (const v of Object.values(d.s || {})) { const f = num(v.fcmax); if (f && f > mx && f < 225) mx = f; }
+  const a = ageOf(profile) || 30, rest = (lastBody('hr') || {}).v || num(profile.rhr) || (profile.sex === 'f' ? 64 : 60);
+  return {max: mx || Math.round(208 - 0.7 * a), rest};
+}
+function vo2Runs() {
+  const {max, rest} = vo2Hr(), out = [];
+  for (const d of Object.keys(logs).sort()) for (const v of Object.values(logs[d].s || {})) {
+    const km = num(v.km), min = num(v.min), hr = num(v.hr), dp = num(v.dp) || 0;
+    if (!km || !min || !hr || km < 2.5 || min < 15 || hr < max * 0.62 || hr > max * 0.93 || hr <= rest + 20) continue;
+    const vm = km * 1000 / min; if (vm < 90 || vm > 400) continue;
+    const vo2 = 0.2 * vm + 0.45 * vm * Math.min(0.12, dp / (km * 1000)) + 3.5, frac = (hr - rest) / (max - rest);
+    const e = (vo2 - 3.5) / frac + 3.5; if (e > 20 && e < 85) out.push({x: d, y: Math.round(e * 10) / 10});
+  }
+  return out;
+}
+const median = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+function vo2Now() {
+  const t = localToday(), w = lastBody('vo2'), runs = vo2Runs();
+  const win = (a, b) => median(runs.filter(r => r.x > addDays(t, -a) && r.x <= addDays(t, -b)).slice(-8).map(r => r.y));
+  const est = win(42, 0), prevE = win(84, 28);
+  if (w && w.d > addDays(t, -60)) { const ws = Object.keys(body).sort().filter(d => num(body[d].vo2) != null && d <= addDays(t, -21)); const pv = ws.length ? num(body[ws[ws.length - 1]].vo2) : null; return {v: w.v, src: 'watch', d: w.d, prev: pv, est}; }
+  if (est != null) return {v: Math.round(est), src: 'stima', n: runs.filter(r => r.x > addDays(t, -42)).length, prev: prevE != null ? Math.round(prevE) : null, est};
+  return null;
+}
+// fasce indicative (tabelle ACSM/Cooper semplificate), più basse di circa 3 punti ogni 10 anni dopo i 30 e di 7 per le donne
+function vo2Class(v) {
+  const a = ageOf(profile) || 30, off = Math.max(0, Math.floor((a - 30) / 10)) * 3 + (profile.sex === 'f' ? 7 : 0);
+  const cut = [36, 42, 48, 55].map(c => c - off), names = ['Da costruire', 'Nella media', 'Buono', 'Ottimo', 'Eccellente'];
+  let i = 0; while (i < 4 && v >= cut[i]) i++; return {i, name: names[i], cut};
+}
+function openVo2() {
+  const n = vo2Now(), c = n ? vo2Class(n.v) : null, d = n && n.prev != null ? n.v - n.prev : null;
+  const bar = c ? `<div class="vo2bar">${c.cut.concat([null]).map((x, i) => `<span class="${i === c.i ? 'on' : ''}"><i></i><small>${['Da costruire', 'Media', 'Buono', 'Ottimo', 'Top'][i]}</small></span>`).join('')}</div>` : '';
+  sheet.innerHTML = `<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">VO₂max</h2><button class="pillbtn" id="closeSheet" type="button">Chiudi</button></div>
+    <div class="vo2hero" style="${tv('heart')}">${ico('lungs')}<div><b>${n ? fmt(n.v, n.src === 'watch' ? 1 : 0) : '–'}<small> ml/kg/min</small></b><span>${n ? (n.src === 'watch' ? `Dall'orologio, ${esc(nice(n.d))}` : `Stima da ${n.n} ${n.n === 1 ? 'corsa' : 'corse'} delle ultime 6 settimane`) : 'Ancora nessun dato'}</span>${c ? `<em>${esc(c.name)} per età e sesso${d != null && Math.abs(d) >= 1 ? ` · ${d > 0 ? '+' : ''}${fmt(d, 0)} rispetto a un mese fa` : ''}</em>` : ''}</div></div>
+    ${bar}
+    <p class="vo2p">È quanto ossigeno riesci a usare al massimo: il tetto del motore. Per una 100 km conta, ma conta di più quanto vicino a quel tetto riesci a restare per ore, cioè soglia ed economia di corsa.</p>
+    <p class="vo2p"><b>Come si alza.</b> Tanto volume facile in zona 2, che è la base. Una volta a settimana, quando il piano lo prevede, intervalli lunghi e duri: per esempio 4×4' in zona 5 con 3' di recupero, oppure salite di 2-3'.</p>
+    <p class="vo2p"><b>Come lo calcolo.</b> ${n && n.src === 'watch' ? 'Uso il valore dell\'orologio che hai inserito.' : 'Se non inserisci il valore dell\'orologio lo stimo dalle corse con km, minuti e FC media: passo e dislivello mi dicono quanto ossigeno serviva, la FC rispetto a quella a riposo e alla massima quanto eri vicino al limite.'} La stima migliora se in Misure hai la FC a riposo aggiornata.${n && n.src === 'watch' && n.est != null ? ` Dalle corse esce circa ${fmt(n.est, 0)}.` : ''}</p>
+    <form id="vo2Form" class="form" style="margin-top:6px"><label class="fl" style="grid-column:1/-1">Valore del tuo orologio (Zepp, Garmin, Apple…)<span class="in"><input id="vo2In" inputmode="decimal" placeholder="es. 48" value="${esc((body[localToday()] || {}).vo2 ?? '')}"><span>ml/kg</span></span></label><button class="btn" style="grid-column:1/-1">Salva di oggi</button></form>`;
+  sheet.classList.add('on'); scrim.classList.add('on');
+}
 
 /* ================= viste ================= */
 let cur = localToday(), view = 'home', exSel = 'squat';
@@ -1393,8 +1440,8 @@ function vHome() {
   const t = localToday(), p = plan(t), w = Math.max(weekOf(t), 0), st = weekStats(w);
   const allDone = p.s.length && p.s.every(ss => isDone(t, ss));
   const title = !p.s.length ? 'Oggi si recupera' : allDone ? 'Giornata fatta!' : `Si parte, ${esc(profile.name || 'campione')}!`;
-  const kg = lastBody('kg'), hr = lastBody('hr'), sl = lastBody('sleep'), df = dayFood(t), gs = gameState(), ms = Object.values(muscleSets(weekStart(w), t).sets).reduce((a, b) => a + b, 0);
-  const tile = (k, ic, lab, rng, val, unit, ok, act) => (({Corsa: 'run', Lungo: 'run', Dislivello: 'run', Forza: 'str', Muscoli: 'str', Circuito: 'str', StairMaster: 'str', Calorie: 'diet', Proteine: 'diet'})[lab] && !modOn(({Corsa: 'run', Lungo: 'run', Dislivello: 'run', Forza: 'str', Muscoli: 'str', Circuito: 'str', StairMaster: 'str', Calorie: 'diet', Proteine: 'diet'})[lab])) || (!isOwner && (lab === 'StairMaster' || lab === 'Circuito') && !(lab === 'Circuito' ? st.circPlan : st.stairPlan)) ? '' : `<button class="tile" style="${tv(k)}" data-act="${act}">${ico(ic, 'il')}<div class="tl">${ok ? '<span class="okm" aria-label="Fatto"></span>' : ico(ic)}${esc(lab)}</div><div class="rng"><span class="tgt"></span>${esc(rng)}</div><div class="val">${val}<small>${esc(unit)}</small></div></button>`;
+  const kg = lastBody('kg'), hr = lastBody('hr'), sl = lastBody('sleep'), vo = modOn('run') ? vo2Now() : null, df = dayFood(t), gs = gameState(), ms = Object.values(muscleSets(weekStart(w), t).sets).reduce((a, b) => a + b, 0);
+  const tile = (k, ic, lab, rng, val, unit, ok, act) => (({'VO₂max': 'run', Corsa: 'run', Lungo: 'run', Dislivello: 'run', Forza: 'str', Muscoli: 'str', Circuito: 'str', StairMaster: 'str', Calorie: 'diet', Proteine: 'diet'})[lab] && !modOn(({'VO₂max': 'run', Corsa: 'run', Lungo: 'run', Dislivello: 'run', Forza: 'str', Muscoli: 'str', Circuito: 'str', StairMaster: 'str', Calorie: 'diet', Proteine: 'diet'})[lab])) || (!isOwner && (lab === 'StairMaster' || lab === 'Circuito') && !(lab === 'Circuito' ? st.circPlan : st.stairPlan)) ? '' : `<button class="tile" style="${tv(k)}" data-act="${act}">${ico(ic, 'il')}<div class="tl">${ok ? '<span class="okm" aria-label="Fatto"></span>' : ico(ic)}${esc(lab)}</div><div class="rng"><span class="tgt"></span>${esc(rng)}</div><div class="val">${val}<small>${esc(unit)}</small></div></button>`;
   const kmOk = st.kmPlan && st.kmDone >= st.kmPlan * 0.9;
   return `${topBar(gs)}<section class="hero"><div class="rings"><i></i><i></i><i></i><button data-act="faces" aria-label="Cambia avatar" style="display:contents">${ico('avatar', 'av')}</button><button class="avedit" data-act="faces" aria-label="Cambia avatar">✏️</button></div><h1>${title}</h1>
     <div class="herorow"><div class="status glass">Sedute: <b>${st.nDone} di ${st.n}</b></div><button class="hbtn glass" data-act="sheet">＋ Misure</button></div></section>
@@ -1407,6 +1454,7 @@ function vHome() {
       ${tile('circ', 'f_patata', 'Calorie', `${df.t.kcal} kcal`, fmt(df.eaten.kcal, 0), 'kcal', df.eaten.kcal >= df.t.kcal * 0.9, 'cibo')}
       ${tile('heart', 'f_steak', 'Proteine', `${df.t.p} g`, fmt(df.eaten.p, 0), 'g', df.eaten.p >= df.t.p * 0.9, 'cibo')}
       ${tile('heart', 'heart', 'Cuore', goalsOf().rhr, hr ? fmt(hr.v, 0) : '–', 'bpm', hr && goalsOf().rhrMax && hr.v <= goalsOf().rhrMax, 'sheet')}
+      ${tile('heart', 'lungs', 'VO₂max', vo ? vo2Class(vo.v).name : 'serve la FC', vo ? fmt(vo.v, 0) : '–', '', vo && vo.prev != null && vo.v > vo.prev, 'vo2')}
       ${tile('kg', 'scale', 'Peso', goalsOf().kg ? fmt(goalsOf().kg) + ' kg' : 'da fissare', kg ? fmt(kg.v) : '–', 'kg', kg && goalsOf().kg && (goalsOf().kgDown ? kg.v <= goalsOf().kg : kg.v >= goalsOf().kg), 'sheet')}
       ${tile('long', 'mountain', 'Lungo', st.longPlan ? `${st.longPlan} min` : 'riposo', st.long != null ? fmt(st.long, 0) : '–', 'min', st.long != null && st.long >= st.longPlan, 'progressi')}
       ${tile('sleep', 'bed', 'Sonno', '7-9 h', sl ? fmt(sl.v) : '–', 'h', sl && sl.v >= 7, 'sheet')}
@@ -1623,6 +1671,7 @@ function vProgressi() {
   ${ch('ex', 'kettle', 'str', 'Progressione esercizio', 'Miglior serie di ogni seduta. Per i pesi è il massimale stimato.', `<select class="sel" id="exSel" aria-label="Esercizio">${opts}</select>`)}
   ${ch('ton', 'kettle', 'str', 'Tonnellaggio', 'Kg × ripetizioni per seduta, ogni settimana.', '<div class="legend"><span><i style="background:#5b6b94"></i>Push</span><span><i style="background:#f59e0b"></i>Pull</span><span><i style="background:#7cc520"></i>Lower</span><span><i style="background:#a78bfa"></i>Upper</span></div>')}
   ${ch('pace', 'heart', 'heart', 'Passo in zona 2', `Uscite facili con FC media ${ownerZ()[1][0]}-${ownerZ()[1][1]}. Più va in alto, più il motore cresce.`)}
+  ${modOn('run') ? ch('vo2', 'lungs', 'heart', 'VO₂max', 'Il tetto del motore aerobico. Valore dell\'orologio se lo inserisci, altrimenti stima dalle corse (media delle ultime 5).') : ''}
   ${ch('long', 'mountain', 'long', 'Lungo del sabato', 'Minuti fatti ogni settimana.')}
   ${ch('kg', 'scale', 'kg', 'Peso corporeo', 'Linea tratteggiata: 92 kg, obiettivo a metà marzo.')}
   ${ch('rhr', 'heart', 'heart', 'FC a riposo', 'Se sale di 5-7 battiti per 2-3 giorni, giornata facile.')}
@@ -1674,12 +1723,12 @@ function openSheet() {
   const f = (id, lab, unit, ph, v) => `<label class="fl">${lab}<span class="in"><input id="${id}" inputmode="decimal" value="${esc(v ?? '')}" placeholder="${ph}"><span>${unit}</span></span></label>`;
   sheet.innerHTML = `<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><h2>Misurazioni</h2><button class="pillbtn" id="closeSheet" type="button">Chiudi</button></div><form id="bodyForm" class="form">
     <label class="fl" style="grid-column:1/-1">Data<span class="in"><input id="bDate" type="date" value="${t}"></span></label>
-    ${f('bKg', 'Peso', 'kg', '98', b.kg)}${f('bHr', 'FC a riposo', 'bpm', '42', b.hr)}${f('bHrv', 'HRV', 'ms', '127', b.hrv)}${f('bSleep', 'Sonno', 'ore', '7,5', b.sleep)}
+    ${f('bKg', 'Peso', 'kg', '98', b.kg)}${f('bHr', 'FC a riposo', 'bpm', '42', b.hr)}${f('bHrv', 'HRV', 'ms', '127', b.hrv)}${f('bSleep', 'Sonno', 'ore', '7,5', b.sleep)}${f('bVo2', 'VO₂max', 'ml/kg', '48', b.vo2)}
     <div class="mhead2" style="grid-column:1/-1"><b>Circonferenze</b><button type="button" class="ghost2" id="measEdit">${measPick ? 'Fatto' : 'Scegli quali'}</button></div>
     ${measPick ? `<div class="chips" style="grid-column:1/-1;flex-wrap:wrap">${Object.entries(MISURE).map(([k, n]) => `<button type="button" data-meas="${k}" aria-pressed="${measSel().includes(k)}">${n}</button>`).join('')}</div>` : ''}
     ${measSel().map(k => f('c_' + k, MISURE[k], 'cm', '', b['c_' + k])).join('')}
     <button class="btn" style="grid-column:1/-1">Salva</button></form>
-    <div class="hist">${ks.length ? `<div class="list" style="background:var(--field)">${ks.map(k => { const v = body[k], cs = Object.keys(MISURE).filter(c => v['c_' + c] != null).map(c => MISURE[c].toLowerCase() + ' ' + String(v['c_' + c]).replace('.', ',') + ' cm'); return `<div class="lrow" style="${tv('kg')};grid-template-columns:48px minmax(0,1fr) auto"><span class="bub">${ico('scale')}</span><span><b>${esc(nice(k))}</b><small>${[v.kg != null ? v.kg + ' kg' : '', v.hr != null ? v.hr + ' bpm' : '', v.hrv != null ? v.hrv + ' ms' : '', v.sleep != null ? v.sleep + ' h' : ''].concat(cs).filter(Boolean).map(esc).join(' · ')}</small></span><button class="del" data-delbody="${k}">Elimina</button></div>`; }).join('')}</div>` : ''}</div>`;
+    <div class="hist">${ks.length ? `<div class="list" style="background:var(--field)">${ks.map(k => { const v = body[k], cs = Object.keys(MISURE).filter(c => v['c_' + c] != null).map(c => MISURE[c].toLowerCase() + ' ' + String(v['c_' + c]).replace('.', ',') + ' cm'); return `<div class="lrow" style="${tv('kg')};grid-template-columns:48px minmax(0,1fr) auto"><span class="bub">${ico('scale')}</span><span><b>${esc(nice(k))}</b><small>${[v.kg != null ? v.kg + ' kg' : '', v.hr != null ? v.hr + ' bpm' : '', v.hrv != null ? v.hrv + ' ms' : '', v.sleep != null ? v.sleep + ' h' : '', v.vo2 != null ? 'VO₂max ' + v.vo2 : ''].concat(cs).filter(Boolean).map(esc).join(' · ')}</small></span><button class="del" data-delbody="${k}">Elimina</button></div>`; }).join('')}</div>` : ''}</div>`;
   sheet.classList.add('on'); scrim.classList.add('on');
 }
 const AV_PROMPT = 'Crea un avatar 3D della persona nella foto che ti allego, in stile memoji: solo testa e collo, vista frontale, stile cartoon 3D lucido e morbido, con lineamenti, forma del viso, capelli, barba, occhi, tatuaggi e colori fedeli alla foto, espressione serena e sorridente, luce morbida da studio. Sfondo completamente trasparente, immagine quadrata PNG, nessun testo.';
@@ -1811,9 +1860,10 @@ sheet.addEventListener('submit', e => {
 function closeSheet() { sheet.classList.remove('on'); scrim.classList.remove('on'); }
 scrim.addEventListener('click', closeSheet);
 sheet.addEventListener('submit', e => {
+  if (e.target.id === 'vo2Form') { e.preventDefault(); const iso = localToday(), v = num(document.getElementById('vo2In').value); if (v == null || v < 15 || v > 95) return toast('Scrivi un valore tra 15 e 95', true); saveBody(iso, Object.assign({}, body[iso] || {}, {date: iso, vo2: v})); closeSheet(); return; }
   if (e.target.id !== 'bodyForm') return;
   e.preventDefault(); const iso = document.getElementById('bDate').value || localToday(), data = {date: iso};
-  for (const [k, id] of [['kg', 'bKg'], ['hr', 'bHr'], ['hrv', 'bHrv'], ['sleep', 'bSleep']].concat(measSel().map(c => ['c_' + c, 'c_' + c]))) { const el = document.getElementById(id), v = el ? num(el.value) : null; if (v != null) data[k] = v; }
+  for (const [k, id] of [['kg', 'bKg'], ['hr', 'bHr'], ['hrv', 'bHrv'], ['sleep', 'bSleep'], ['vo2', 'bVo2']].concat(measSel().map(c => ['c_' + c, 'c_' + c]))) { const el = document.getElementById(id), v = el ? num(el.value) : null; if (v != null) data[k] = v; }
   if (Object.keys(data).length > 1) { saveBody(iso, data); closeSheet(); }
 });
 sheet.addEventListener('click', e => {
@@ -1874,6 +1924,7 @@ function drawCharts() {
     pace: el => { const pts = []; for (const d of Object.keys(logs).sort()) for (const [sid, v] of Object.entries(logs[d].s || {})) { const hr = num(v.hr), m = num(v.min), k = num(v.km); if ((sid === 'z2' || sid === 'long') && hr && hr >= ownerZ()[1][0] && hr <= ownerZ()[1][1] && m && k) pts.push({x: d, y: m / k}); } line(el, pts, {col: '#e0244a', invert: true, fmt: v => paceFmt(v), label: 'Passo in Z2', empty: 'Compila durata, km e FC media delle uscite facili.'}); },
     long: el => bars(el, labels, [{c: '#3b82f6', v: ws.map(s => s.long || 0)}], {outline: ws.map(s => s.longPlan), label: 'Lungo del sabato'}),
     kg: el => line(el, Object.keys(body).sort().filter(k => num(body[k].kg) != null).map(k => ({x: k, y: num(body[k].kg)})), {col: '#7c3aed', ref: 92, label: 'Peso', empty: 'Aggiungi il peso con "+ Misura".'}),
+    vo2: el => { const w = Object.keys(body).sort().filter(k => num(body[k].vo2) != null).map(k => ({x: k, y: num(body[k].vo2)})), r = vo2Runs(), pts = w.length >= 2 ? w : r.map((p, i) => ({x: p.x, y: Math.round(median(r.slice(Math.max(0, i - 4), i + 1).map(q => q.y)) * 10) / 10})); line(el, pts, {col: '#e0507a', label: 'VO2max', fmt: v => fmt(v, 1), empty: 'Servono corse con km, minuti e FC media, oppure il valore dell\'orologio.'}); },
     rhr: el => line(el, Object.keys(body).sort().filter(k => num(body[k].hr) != null).map(k => ({x: k, y: num(body[k].hr)})), {col: '#e0244a', label: 'FC a riposo', empty: 'Aggiungi la FC a riposo con "+ Misura".'}),
     adh: el => bars(el, labels, [{c: '#34c759', v: ws.map(s => s.n ? s.nDone / s.n * 100 : 0)}], {min: 100, label: 'Aderenza'}),
     circ: el => bars(el, labels, [{c: '#ff6a3d', v: ws.map(s => s.circ || 0)}], {label: 'Circuito', empty: 'Segna il tempo del circuito del giovedì.'})
@@ -3528,6 +3579,7 @@ viewEl.addEventListener('click', e => {
   else if (b.dataset.sup) { const d = editDay(cur); d.f = d.f || {}; d.f.sup = Object.assign({}, d.f.sup, {[b.dataset.sup]: !(d.f.sup || {})[b.dataset.sup]}); queueSave(cur); render(); }
   else if (b.dataset.act === 'dietreset') { if (confirm('Torno alla dieta originale? Le tue modifiche ai pasti spariscono.')) { delete custom.diet; saveCustom(); render(); } }
   else if (b.dataset.act === 'sheet') openSheet();
+  else if (b.dataset.act === 'vo2') openVo2();
   else if (b.dataset.act === 'faces') openFaces();
   else if (b.dataset.act === 'logout') { if (window.__esci) window.__esci(); }
   else if (b.dataset.swap) openLib(b.dataset.sess, +b.dataset.swap);
@@ -3558,6 +3610,7 @@ if (location.hostname === 'localhost') window.__icon = s => drawIcon(s);
 if (location.hostname === 'localhost') window.__players = o => { players = o; renderTick++; render(); };
 if (location.hostname === 'localhost') window.__gpx = (t, s) => { const pts = parseGpx(t), r = gpxSummary(pts, s, s + 30), t20 = gpxSeg(pts, s + r.main.min - 20, s + r.main.min); return JSON.stringify({main: r.main, out: r.out, t20: t20 && t20.hr, ids: plan('2026-11-26').s.map(x => x.id + ':' + x.kind)}); };
 if (location.hostname === 'localhost') window.__as = (own, prof, cust) => { isOwner = own; profile = prof; if (cust) custom = Object.assign({sess: {}, ex: {}}, cust); renderTick++; render(); };
+if (location.hostname === 'localhost') window.__ev = s => eval(s);
 (async () => {
   const fb = window.firebase;
   if (!fb) { mode = 'local'; lsLoad(); isOwner = true; profile = {name: 'Luca', sex: 'm', owner: true}; renderTick++; try { const pp = JSON.parse(localStorage.getItem('scheda100k-profile') || 'null'); if (pp && !pp.owner) { profile = pp; isOwner = false; } } catch (e) {} logsReady = true; toast('Firebase non raggiungibile: salvo sul telefono', true, true); safeRender(); applyPresi(); return; }
