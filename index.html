@@ -75,7 +75,7 @@ nav.tabs a[aria-current=page]{background:light-dark(#fff,rgba(255,255,255,.12));
 .tile .rng{position:relative;z-index:1;font-size:12px;font-weight:600;color:var(--soft);margin-top:22px;display:flex;gap:4px;align-items:center;max-width:58%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .val{position:relative;z-index:1;font-size:32px;font-weight:800;line-height:1.05;letter-spacing:-.03em;margin-top:2px;display:flex;align-items:baseline;gap:3px;white-space:nowrap}
 .tile .val small{font-size:12px;font-weight:700;color:var(--soft);letter-spacing:0;text-transform:uppercase}
-.tile .val .okm{color:#34c759;font-size:16px;font-weight:900;margin-left:3px}
+.tile .tl .okm{flex:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(160deg,#5fe07f,#2fb350) center/100% no-repeat;box-shadow:0 2px 5px rgba(47,179,80,.35),inset 0 1px 0 rgba(255,255,255,.45);position:relative}.tile .tl .okm::after{content:'';position:absolute;left:6.5px;top:3.5px;width:3.5px;height:7.5px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .tile img.il{position:absolute;right:-6%;top:54%;transform:translateY(-50%) rotate(-4deg);width:min(56%,124px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 12px 14px rgba(30,50,90,.22))}
 .tgt{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid currentColor;flex:none;box-shadow:inset 0 0 0 2px var(--cardSolid),inset 0 0 0 5px currentColor;opacity:.75}
 .herorow{display:flex;align-items:center;gap:10px;margin-top:8px}
@@ -540,7 +540,7 @@ const IMG = {shoe: 'g_shoe', kettle: 'g_kettle', dumbbell: 'g_dumbbell', heart: 
 const FACES = ['me','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12'];
 let avatar = 'me';
 try { const a = localStorage.getItem('scheda100k-avatar2'); if (FACES.includes(a)) avatar = a; } catch (e) {}
-const AV = '20261129b';
+const AV = '20261129c';
 let avatarImg = null; try { avatarImg = localStorage.getItem('scheda100k-avimg'); } catch (e) {}
 const ico = (name, cls = '') => name === 'avatar' && !avatarImg && !isOwner ? `<img class="${cls}" src="em/anon.png?v=${AV}" alt="" draggable="false">` : name === 'avatar' && avatarImg ? `<img class="${cls}" src="${avatarImg}" alt="" draggable="false">` : `<img class="${cls}" src="em/${name === 'avatar' ? avatar : (/^(g_|m_|f_)/.test(name) ? name : (IMG[name] || 'sparkles'))}.png?v=${AV}" alt="" draggable="false">`;
 
@@ -1394,7 +1394,7 @@ function vHome() {
   const allDone = p.s.length && p.s.every(ss => isDone(t, ss));
   const title = !p.s.length ? 'Oggi si recupera' : allDone ? 'Giornata fatta!' : `Si parte, ${esc(profile.name || 'campione')}!`;
   const kg = lastBody('kg'), hr = lastBody('hr'), sl = lastBody('sleep'), df = dayFood(t), gs = gameState(), ms = Object.values(muscleSets(weekStart(w), t).sets).reduce((a, b) => a + b, 0);
-  const tile = (k, ic, lab, rng, val, unit, ok, act) => (({Corsa: 'run', Lungo: 'run', Dislivello: 'run', Forza: 'str', Muscoli: 'str', Circuito: 'str', StairMaster: 'str', Calorie: 'diet', Proteine: 'diet'})[lab] && !modOn(({Corsa: 'run', Lungo: 'run', Dislivello: 'run', Forza: 'str', Muscoli: 'str', Circuito: 'str', StairMaster: 'str', Calorie: 'diet', Proteine: 'diet'})[lab])) || (!isOwner && (lab === 'StairMaster' || lab === 'Circuito') && !(lab === 'Circuito' ? st.circPlan : st.stairPlan)) ? '' : `<button class="tile" style="${tv(k)}" data-act="${act}">${ico(ic, 'il')}<div class="tl">${ico(ic)}${esc(lab)}</div><div class="rng"><span class="tgt"></span>${esc(rng)}</div><div class="val">${val}<small>${esc(unit)}</small>${ok ? '<span class="okm">✓</span>' : ''}</div></button>`;
+  const tile = (k, ic, lab, rng, val, unit, ok, act) => (({Corsa: 'run', Lungo: 'run', Dislivello: 'run', Forza: 'str', Muscoli: 'str', Circuito: 'str', StairMaster: 'str', Calorie: 'diet', Proteine: 'diet'})[lab] && !modOn(({Corsa: 'run', Lungo: 'run', Dislivello: 'run', Forza: 'str', Muscoli: 'str', Circuito: 'str', StairMaster: 'str', Calorie: 'diet', Proteine: 'diet'})[lab])) || (!isOwner && (lab === 'StairMaster' || lab === 'Circuito') && !(lab === 'Circuito' ? st.circPlan : st.stairPlan)) ? '' : `<button class="tile" style="${tv(k)}" data-act="${act}">${ico(ic, 'il')}<div class="tl">${ok ? '<span class="okm" aria-label="Fatto"></span>' : ico(ic)}${esc(lab)}</div><div class="rng"><span class="tgt"></span>${esc(rng)}</div><div class="val">${val}<small>${esc(unit)}</small></div></button>`;
   const kmOk = st.kmPlan && st.kmDone >= st.kmPlan * 0.9;
   return `${topBar(gs)}<section class="hero"><div class="rings"><i></i><i></i><i></i><button data-act="faces" aria-label="Cambia avatar" style="display:contents">${ico('avatar', 'av')}</button><button class="avedit" data-act="faces" aria-label="Cambia avatar">✏️</button></div><h1>${title}</h1>
     <div class="herorow"><div class="status glass">Sedute: <b>${st.nDone} di ${st.n}</b></div><button class="hbtn glass" data-act="sheet">＋ Misure</button></div></section>
