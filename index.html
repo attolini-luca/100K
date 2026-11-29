@@ -540,7 +540,7 @@ const IMG = {shoe: 'g_shoe', kettle: 'g_kettle', dumbbell: 'g_dumbbell', heart: 
 const FACES = ['me','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12'];
 let avatar = 'me';
 try { const a = localStorage.getItem('scheda100k-avatar2'); if (FACES.includes(a)) avatar = a; } catch (e) {}
-const AV = '20261129a';
+const AV = '20261129b';
 let avatarImg = null; try { avatarImg = localStorage.getItem('scheda100k-avimg'); } catch (e) {}
 const ico = (name, cls = '') => name === 'avatar' && !avatarImg && !isOwner ? `<img class="${cls}" src="em/anon.png?v=${AV}" alt="" draggable="false">` : name === 'avatar' && avatarImg ? `<img class="${cls}" src="${avatarImg}" alt="" draggable="false">` : `<img class="${cls}" src="em/${name === 'avatar' ? avatar : (/^(g_|m_|f_)/.test(name) ? name : (IMG[name] || 'sparkles'))}.png?v=${AV}" alt="" draggable="false">`;
 
@@ -3255,7 +3255,7 @@ function rcMinutes(iso, ss) {
 }
 function recapData(w) {
   const ws = weekStart(w), st = weekStats(w), g = gameState(), days = [], cat = {run: 0, str: 0, mob: 0, alt: 0};
-  let dp = 0, sets = 0, prot = 0, protDays = 0;
+  let dp = 0, sets = 0, prot = 0, protDays = 0, okDays = 0;
   const groups = {};
   for (let i = 0; i < 7; i++) {
     const iso = addDays(ws, i), p = plan(iso), dc = {run: 0, str: 0, mob: 0, alt: 0};
@@ -3265,12 +3265,19 @@ function recapData(w) {
       if (l.sets) for (const [k, arr] of Object.entries(l.sets)) { const n = (arr || []).filter(x => x && (num(x[0]) != null || num(x[1]) != null)).length; if (!n) continue; sets += n; const gr = (GROUPS[EXD(k).g] || {}).n || EXD(k).g; groups[gr] = (groups[gr] || 0) + n; }
     }
     days.push(dc);
-    if (modOn('diet') && iso <= localToday()) { const f = dayFood(iso); if (f.eaten.p > 0) { prot += f.eaten.p; protDays++; } }
+    if (modOn('diet') && iso <= localToday()) { const f = dayFood(iso); if (f.eaten.p > 0) { prot += f.eaten.p; protDays++; if (f.t && Math.abs(f.eaten.kcal - f.t.kcal) <= f.t.kcal * 0.15 && f.eaten.p >= f.t.p * 0.9) okDays++; } }
   }
   const ton = Object.values(st.ton).reduce((a, b) => a + b, 0), prs = g.prs.filter(p => p.d >= ws && p.d <= addDays(ws, 6)).length;
   const top = Object.entries(groups).sort((a, b) => b[1] - a[1])[0];
   return {w, ws, we: addDays(ws, 6), name: profile.name || userName || 'Atleta', n: st.n, done: st.nDone, km: st.kmDone, dp: Math.round(dp), min: Math.round(Object.values(cat).reduce((a, b) => a + b, 0)), cat, ton: Math.round(ton), sets, prs, top: top ? top[0] : null,
-    streak: g.streak, days, prot: protDays ? Math.round(prot / protDays) : null};
+    streak: g.streak, days, prot: protDays ? Math.round(prot / protDays) : null, food: rcFood(protDays, okDays, protDays ? prot / protDays : 0)};
+}
+// alimentazione in una riga, senza conti: "in linea" + proteine per kg
+function rcFood(n, ok, p) {
+  if (n < 2) return null; const kg = (lastBody('kg') || {}).v || num(profile.kg), r = ok / n;
+  const lab = r >= 0.8 ? 'Alimentazione in linea' : r >= 0.5 ? 'Alimentazione quasi in linea' : null;
+  const pk = kg && p ? fmt(Math.round(p / kg * 10) / 10) + ' g/kg di proteine' : null;
+  return lab || pk ? [lab, pk].filter(Boolean).join(' · ') : null;
 }
 const rcTime = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, '0')}'` : `${Math.round(m)}'`;
 const rcRange = d => { const m1 = +d.ws.slice(5, 7) - 1, m2 = +d.we.slice(5, 7) - 1; return m1 === m2 ? `${dnum(d.ws)}-${dnum(d.we)} ${MONTHS[m2]}` : `${dnum(d.ws)} ${MONTHS[m1].slice(0, 3)} - ${dnum(d.we)} ${MONTHS[m2].slice(0, 3)}`; };
@@ -3327,69 +3334,97 @@ function rcFace(x, av, cx, cy, r, ring) {
   x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fillStyle = 'rgba(255,255,255,.18)'; x.fill(); if (ring) { x.lineWidth = 6; x.strokeStyle = ring; x.stroke(); }
   x.clip(); if (av) x.drawImage(av, cx - r, cy - r, 2 * r, 2 * r); x.restore();
 }
-// 1) Strava: trasparente, numeri grandi, linea arancione
-function rcStrava(x, d, av, ink) {
-  const sh = ink === '#ffffff', X = 96;
-  const w0 = T(x, '100K', X, 210, {d: 1, size: 76, c: ink, sh, w: 400, ls: 2});
-  T(x, rcUp(rcRange(d)), X + w0 + 26, 204, {size: 30, w: 600, c: ink, sh, ls: 4});
-  T(x, 'TEMPO TOTALE', X, 420, {size: 32, w: 600, c: ink, sh, ls: 6});
-  T(x, rcUp(rcTime(d.min)), X - 6, 690, {d: 1, size: 300, c: ink, sh, w: 400});
-  const st = rcStats(d).filter(s => s[0] !== 'Sedute').slice(0, 2); const row = [['Sedute', `${d.done}/${d.n}`]].concat(st);
-  row.forEach(([l, v], i) => { const cx = X + i * 310; T(x, rcUp(v), cx, 940, {d: 1, size: 150, c: ink, sh, w: 400}); T(x, rcUp(l), cx, 990, {size: 28, w: 600, c: ink, sh, ls: 4}); });
-  rcRoute(x, d, X + 10, 1150, 868, 330, 16, true);
-  ['L', 'M', 'M', 'G', 'V', 'S', 'D'].forEach((g, i) => T(x, g, X + 10 + i * 868 / 6, 1560, {size: 30, w: 800, c: ink, sh, a: 'center', ls: 2}));
-  rcSplit(x, d, X, 1660, 888, ink, sh);
+const rcSh = ink => ink === '#ffffff';
+const rcMain = d => [['Tempo', rcTime(d.min)]].concat(d.km > 0 ? [['Distanza', fmt(d.km) + ' km']] : []).concat(d.dp > 0 ? [['Dislivello', d.dp + ' m']] : []).concat([['Sedute', String(d.done)]]).concat(d.ton > 0 ? [['Sollevati', d.ton >= 1000 ? fmt(d.ton / 1000) + ' t' : d.ton + ' kg']] : []).concat(d.prs > 0 ? [['Record', String(d.prs)]] : []);
+const rcMark = (x, X, Y, ink, a, size) => T(x, '100K', X, Y, {d: 1, size: size || 70, c: ink, sh: rcSh(ink), w: 400, a: a || 'center', ls: 3});
+// 1) Classico: tutto centrato, etichetta piccola e numero grande
+function rcClassic(x, d, av, ink) {
+  const sh = rcSh(ink), st = rcMain(d).slice(0, 5), gap = 205, y0 = 960 - (st.length * gap) / 2 + 60;
+  rcMark(x, 540, y0 - 150, ink);
+  st.forEach(([l, v], i) => { const y = y0 + i * gap; T(x, l, 540, y, {size: 34, w: 600, c: ink, sh, a: 'center'}); T(x, v, 540, y + 100, {size: 104, w: 800, c: ink, sh, a: 'center', ls: -2}); });
+  if (d.food) T(x, d.food, 540, y0 + st.length * gap + 30, {size: 32, w: 600, c: ink, sh, a: 'center'});
 }
-// 2) Wrapped: card con gradiente, frasi grandi, barre dei giorni
-const RC_PAL = {lime: ['#C6F432', '#8FD400', '#101318'], arancio: ['#FF8A3D', '#FF3D6E', '#ffffff'], nero: ['#1B1F27', '#0B0D11', '#ffffff'], viola: ['#7C3AED', '#EC4899', '#ffffff']};
-function rcBox(x, d, av, ink, pal) {
-  const [c1, c2, t] = RC_PAL[pal] || RC_PAL.lime, X = 70, W = 940, H = 1560, Y = 180;
-  x.save(); const g = x.createLinearGradient(X, Y, X + W, Y + H); g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 40; x.shadowOffsetY = 16; x.beginPath(); x.roundRect(X, Y, W, H, 72); x.fill(); x.restore();
-  x.save(); x.beginPath(); x.roundRect(X, Y, W, H, 72); x.clip(); x.globalAlpha = .12; x.fillStyle = t; x.beginPath(); x.arc(X + W - 40, Y + 120, 260, 0, Math.PI * 2); x.fill(); x.beginPath(); x.arc(X + 60, Y + H - 60, 180, 0, Math.PI * 2); x.fill(); x.restore();
-  rcFace(x, av, X + 130, Y + 140, 80, t);
-  T(x, rcUp(d.name), X + 240, Y + 148, {d: 1, size: 96, c: t, w: 400, ls: 1});
-  T(x, 'LA MIA SETTIMANA · ' + rcUp(rcRange(d)), X + 242, Y + 196, {size: 26, w: 600, c: t, ls: 3});
-  T(x, `${d.done} ALLENAMENTI`, X + 70, Y + 430, {d: 1, size: 150, c: t, w: 400});
-  T(x, `${rcUp(rcTime(d.min))} IN MOVIMENTO`, X + 70, Y + 560, {d: 1, size: 110, c: t, w: 400});
-  const st = rcStats(d).filter(s => s[0] !== 'Sedute').slice(0, 4);
-  x.save(); x.globalAlpha = .25; x.fillStyle = t; x.fillRect(X + 70, Y + 620, W - 140, 3); x.restore();
-  st.forEach(([l, v], i) => { const cx = X + 70 + (i % 2) * (W - 140) / 2, cy = Y + 760 + Math.floor(i / 2) * 200; T(x, rcUp(v), cx, cy, {d: 1, size: 120, c: t, w: 400}); T(x, rcUp(l), cx, cy + 46, {size: 26, w: 600, c: t, ls: 3}); });
-  const by = Y + H - 250, bw = 86, gap = (W - 140 - 7 * bw) / 6, mx = Math.max(...d.days.map(dayTot), 1), BC = pal === 'lime' ? {run: '#101318', str: '#FFFFFF', mob: '#2B7A9E', alt: '#7C3AED'} : {run: RC_ORANGE, str: RC_LIME, mob: '#5AC8FA', alt: '#C084FC'};
-  let lgx = X + 70; for (const k of ['run', 'str', 'mob', 'alt']) { if (!d.cat[k]) continue; x.save(); x.fillStyle = BC[k]; x.beginPath(); x.roundRect(lgx, by - 214, 22, 22, 6); x.fill(); x.restore(); lgx += 34; lgx += T(x, rcUp(RC_CAT[k][0]), lgx, by - 195, {size: 24, w: 800, c: t, ls: 2}) + 34; }
-  d.days.forEach((dc, i) => { const bx = X + 70 + i * (bw + gap); let top = by; x.save(); x.globalAlpha = .18; x.fillStyle = t; x.beginPath(); x.roundRect(bx, by - 150, bw, 150, 18); x.fill(); x.restore();
-    for (const k of ['run', 'str', 'mob', 'alt']) { if (!dc[k]) continue; const hh = 150 * dc[k] / mx; x.save(); x.fillStyle = BC[k]; x.beginPath(); x.roundRect(bx, top - hh, bw, hh, 14); x.fill(); x.restore(); top -= hh; }
-    T(x, 'LMMGVSD'[i], bx + bw / 2, by + 44, {size: 28, w: 800, c: t, a: 'center'}); });
-  T(x, '100K', X + W / 2, Y + H - 60, {d: 1, size: 64, c: t, a: 'center', w: 400, ls: 4});
+// 2) Percorso: la settimana come una linea, numeri in verticale sul bordo
+function rcRouteStyle(x, d, av, ink) {
+  const sh = rcSh(ink);
+  rcMark(x, 150, 330, ink, 'left', 64);
+  rcRoute(x, d, 150, 620, 700, 760, 14, true);
+  ['L', 'M', 'M', 'G', 'V', 'S', 'D'].forEach((g, i) => T(x, g, 150 + i * 700 / 6, 1470, {size: 28, w: 800, c: ink, sh, a: 'center'}));
+  const st = rcMain(d).slice(0, 3);
+  st.forEach(([l, v], i) => { x.save(); x.translate(960, 640 + i * 400); x.rotate(-Math.PI / 2); T(x, l, 0, 0, {size: 30, w: 600, c: ink, sh, a: 'right'}); T(x, v, 0, 48, {size: 42, w: 800, c: ink, sh, a: 'right'}); x.restore(); });
+  if (d.food) T(x, d.food, 150, 1560, {size: 32, w: 600, c: ink, sh});
 }
-// 3) Sticker: anello a 7 spicchi (uno per giorno) con l'avatar
+// 3) Scontrino: biglietto a righe con i puntini
+function rcTicket(x, d, av, ink) {
+  const sh = rcSh(ink), rows = rcMain(d).concat(d.food ? [['Alimentazione', d.food.replace(/^Alimentazione /, '').replace(/ · .*/, '')]] : []), X = 160, W = 760, rh = 74, H = 380 + rows.length * rh + 60, Y = 960 - H / 2;
+  x.save(); x.strokeStyle = ink; x.globalAlpha = .9; x.lineWidth = 3; x.beginPath(); x.moveTo(X, Y + H); x.lineTo(X, Y); x.lineTo(X + W, Y); x.lineTo(X + W, Y + H);
+  const zz = 22, n = Math.round(W / zz); for (let i = 1; i <= n; i++) x.lineTo(X + W - i * W / n, Y + H + (i % 2 ? 16 : 0)); x.stroke(); x.restore();
+  rcMark(x, X + W / 2, Y + 120, ink, 'center', 72);
+  T(x, 'LA MIA SETTIMANA', X + W / 2, Y + 185, {size: 30, w: 800, c: ink, sh, a: 'center', ls: 4});
+  T(x, rcRange(d), X + W / 2, Y + 232, {size: 28, w: 600, c: ink, sh, a: 'center'});
+  rows.forEach(([l, v], i) => { const y = Y + 330 + i * rh, lw = T(x, l, X + 40, y, {size: 34, w: 600, c: ink, sh}); x.save(); x.font = `600 34px ${FT}`; const vw = x.measureText(v).width; x.restore();
+    let dots = ''; x.save(); x.font = `600 34px ${FT}`; while (x.measureText(dots + '.').width < W - 80 - lw - vw - 16) dots += '.'; x.restore();
+    T(x, dots, X + 40 + lw + 8, y, {size: 34, w: 600, c: ink, sh}); T(x, v, X + W - 40, y, {size: 34, w: 800, c: ink, sh, a: 'right'}); });
+}
+// 4) Pillole: etichette a capsula, una riga di testo per numero
+function rcPills(x, d, av, ink) {
+  const sh = rcSh(ink), items = ['100K', rcUp(rcRange(d))].concat(rcMain(d).map(([l, v]) => rcUp(l + ' ' + v))).concat(d.food ? [rcUp(d.food.split(' · ')[0])] : []);
+  x.save(); x.font = `600 34px ${FT}`; const ws = items.map(s => x.measureText(s).width + 52); x.restore();
+  const lines = [[]]; let lw = 0; ws.forEach((w, i) => { if (lw + w > 900 && lines[lines.length - 1].length) { lines.push([]); lw = 0; } lines[lines.length - 1].push(i); lw += w + 14; });
+  let y = 960 - lines.length * 90 / 2;
+  for (const ln of lines) { const tot = ln.reduce((a, i) => a + ws[i] + 14, -14); let cx = 540 - tot / 2;
+    for (const i of ln) { x.save(); x.strokeStyle = ink; x.lineWidth = 3; if (sh) { x.shadowColor = 'rgba(0,0,0,.3)'; x.shadowBlur = 12; } x.beginPath(); x.roundRect(cx, y, ws[i], 72, 36); x.stroke(); x.restore(); T(x, items[i], cx + ws[i] / 2, y + 48, {d: i === 0 ? 1 : 0, size: i === 0 ? 44 : 34, w: i === 0 ? 400 : 600, c: ink, sh, a: 'center'}); cx += ws[i] + 14; }
+    y += 90; }
+}
+// 5) Giorni: barre orizzontali come gli split, minuti per giorno
+function rcBarsDays(x, d, av, ink) {
+  const sh = rcSh(ink), X = 150, W = 780, mx = Math.max(...d.days.map(dayTot), 1), Y = 700, rh = 76;
+  T(x, 'La settimana', X, Y - 90, {size: 54, w: 800, c: ink, sh});
+  T(x, rcRange(d) + ' · ' + rcTime(d.min), X, Y - 40, {size: 28, w: 600, c: ink, sh});
+  ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].forEach((g, i) => { const y = Y + 40 + i * rh, v = dayTot(d.days[i]), bw = v ? Math.max(24, (W - 290) * v / mx) : 0;
+    T(x, g, X, y + 12, {size: 32, w: 600, c: ink, sh});
+    if (bw) { x.save(); x.fillStyle = RC_ORANGE; if (sh) { x.shadowColor = 'rgba(255,90,31,.5)'; x.shadowBlur = 16; } x.beginPath(); x.roundRect(X + 110, y - 6, bw, 18, 9); x.fill(); x.restore(); }
+    else { x.save(); x.globalAlpha = .35; x.fillStyle = ink; x.beginPath(); x.roundRect(X + 110, y - 1, 26, 8, 4); x.fill(); x.restore(); }
+    T(x, v ? rcTime(v) : 'riposo', X + W, y + 12, {size: 32, w: 800, c: ink, sh, a: 'right'}); });
+  rcMark(x, 540, Y + 40 + 7 * rh + 80, ink, 'center', 64);
+  if (d.food) T(x, d.food, 540, Y + 40 + 7 * rh + 140, {size: 32, w: 600, c: ink, sh, a: 'center'});
+}
+// 6) Vetro: card trasparente effetto vetro, sobria
+function rcGlass(x, d, av, ink) {
+  const X = 110, W = 860, st = rcMain(d).filter(s => s[0] !== 'Tempo').slice(0, 4), H = 760 + Math.ceil(st.length / 2) * 170 + (d.food ? 70 : 0), Y = 960 - H / 2, t = '#ffffff';
+  x.save(); const g = x.createLinearGradient(X, Y, X + W, Y + H); g.addColorStop(0, 'rgba(255,255,255,.30)'); g.addColorStop(1, 'rgba(255,255,255,.10)'); x.fillStyle = g; x.beginPath(); x.roundRect(X, Y, W, H, 64); x.fill();
+  x.lineWidth = 2.5; const gs = x.createLinearGradient(X, Y, X + W, Y + H); gs.addColorStop(0, 'rgba(255,255,255,.75)'); gs.addColorStop(1, 'rgba(255,255,255,.15)'); x.strokeStyle = gs; x.stroke(); x.restore();
+  rcFace(x, av, X + 120, Y + 130, 66, 'rgba(255,255,255,.7)');
+  T(x, d.name, X + 210, Y + 125, {size: 46, w: 800, c: t}); T(x, rcRange(d), X + 211, Y + 172, {size: 28, w: 600, c: 'rgba(255,255,255,.8)'});
+  T(x, 'Tempo in movimento', X + 70, Y + 300, {size: 30, w: 600, c: 'rgba(255,255,255,.8)'});
+  T(x, rcTime(d.min), X + 62, Y + 450, {d: 1, size: 190, c: t, w: 400});
+  x.save(); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(X + 70, Y + 500, W - 140, 2); x.restore();
+  st.forEach(([l, v], i) => { const cx = X + 70 + (i % 2) * (W - 140) / 2, cy = Y + 590 + Math.floor(i / 2) * 170; T(x, l, cx, cy, {size: 28, w: 600, c: 'rgba(255,255,255,.8)'}); T(x, v, cx, cy + 80, {size: 70, w: 800, c: t, ls: -1}); });
+  const by = Y + H - (d.food ? 150 : 90), mx = Math.max(...d.days.map(dayTot), 1), bw = 64, gap = (W - 140 - 7 * bw) / 6;
+  d.days.forEach((dc, i) => { const v = dayTot(dc), hh = v ? Math.max(10, 110 * v / mx) : 6, bx = X + 70 + i * (bw + gap); x.save(); x.fillStyle = v ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.3)'; x.beginPath(); x.roundRect(bx, by - hh, bw, hh, 12); x.fill(); x.restore(); T(x, 'LMMGVSD'[i], bx + bw / 2, by + 40, {size: 24, w: 800, c: 'rgba(255,255,255,.85)', a: 'center'}); });
+  if (d.food) T(x, d.food, X + W / 2, Y + H - 40, {size: 32, w: 600, c: t, a: 'center'});
+  T(x, '100K', X + W - 70, Y + 125, {d: 1, size: 52, c: t, w: 400, a: 'right', ls: 3});
+}
+// 7) Anello: sette spicchi, arancio dove ti sei allenato
 function rcSticker(x, d, av, ink) {
-  const sh = ink === '#ffffff', cx = 540, cy = 880, R = 340;
-  T(x, 'LA MIA SETTIMANA', cx, cy - R - 120, {size: 34, w: 800, c: ink, sh, a: 'center', ls: 8});
-  T(x, rcUp(rcRange(d)), cx, cy - R - 70, {size: 28, w: 600, c: ink, sh, a: 'center', ls: 4});
-  const seg = Math.PI * 2 / 7, gap = 0.07;
-  d.days.forEach((dc, i) => { const a0 = -Math.PI / 2 + i * seg + gap / 2, a1 = a0 + seg - gap, t = dayTot(dc), main = Object.entries(dc).sort((a, b) => b[1] - a[1])[0][0];
-    x.save(); x.lineCap = 'round'; x.lineWidth = 44; x.strokeStyle = t ? RC_CAT[main][1] : (sh ? 'rgba(255,255,255,.22)' : 'rgba(16,19,24,.15)'); if (t) { x.shadowColor = RC_CAT[main][1]; x.shadowBlur = 24; } x.beginPath(); x.arc(cx, cy, R, a0, a1); x.stroke(); x.restore();
-    const am = (a0 + a1) / 2; T(x, 'LMMGVSD'[i], cx + Math.cos(am) * (R + 70), cy + Math.sin(am) * (R + 70) + 12, {size: 30, w: 800, c: ink, sh, a: 'center'}); });
-  rcFace(x, av, cx, cy, R - 60, null);
-  T(x, `${d.done}/${d.n} SEDUTE`, cx, cy + R + 220, {d: 1, size: 150, c: ink, sh, a: 'center', w: 400});
-  const sub = [rcTime(d.min), d.km > 0 ? fmt(d.km) + ' km' : null, d.streak ? d.streak + (d.streak === 1 ? ' giorno di fila' : ' giorni di fila') : null].filter(Boolean).join('  ·  ');
-  T(x, rcUp(sub), cx, cy + R + 290, {size: 32, w: 800, c: ink, sh, a: 'center', ls: 3});
+  const sh = rcSh(ink), cx = 540, cy = 880, R = 330, seg = Math.PI * 2 / 7, gap = 0.08;
+  rcMark(x, cx, cy - R - 120, ink, 'center', 64);
+  T(x, rcRange(d), cx, cy - R - 70, {size: 28, w: 600, c: ink, sh, a: 'center'});
+  d.days.forEach((dc, i) => { const a0 = -Math.PI / 2 + i * seg + gap / 2, a1 = a0 + seg - gap, on = dayTot(dc) > 0;
+    x.save(); x.lineCap = 'round'; x.lineWidth = 34; x.strokeStyle = on ? RC_ORANGE : (sh ? 'rgba(255,255,255,.28)' : 'rgba(16,19,24,.15)'); if (on && sh) { x.shadowColor = 'rgba(255,90,31,.6)'; x.shadowBlur = 22; } x.beginPath(); x.arc(cx, cy, R, a0, a1); x.stroke(); x.restore(); });
+  rcFace(x, av, cx, cy, R - 56, null);
+  T(x, `${d.done} sedute · ${rcTime(d.min)}`, cx, cy + R + 140, {size: 62, w: 800, c: ink, sh, a: 'center', ls: -1});
+  const sub = [d.km > 0 ? fmt(d.km) + ' km' : null, d.dp > 0 ? d.dp + ' m D+' : null, d.streak ? d.streak + (d.streak === 1 ? ' giorno di fila' : ' giorni di fila') : null].filter(Boolean).join('  ·  ');
+  T(x, sub, cx, cy + R + 205, {size: 32, w: 600, c: ink, sh, a: 'center'});
+  if (d.food) T(x, d.food, cx, cy + R + 260, {size: 32, w: 600, c: ink, sh, a: 'center'});
 }
-// 4) Barra: tre numeri in basso, la foto resta libera
-function rcBar(x, d, av, ink) {
-  const dark = ink === '#ffffff', Y = 1500, st = [['Tempo', rcTime(d.min)]].concat(rcStats(d).filter(s => !/di fila|Proteine/.test(s[0])).slice(0, 2));
-  rcRoute(x, d, 140, Y - 300, 800, 200, 12, true);
-  T(x, '100K · ' + rcUp(rcRange(d)), 540, Y - 340, {size: 30, w: 800, c: ink, sh: dark, a: 'center', ls: 5});
-  x.save(); x.fillStyle = dark ? 'rgba(12,14,18,.5)' : 'rgba(255,255,255,.7)'; x.beginPath(); x.roundRect(60, Y, 960, 270, 60); x.fill(); x.lineWidth = 2; x.strokeStyle = dark ? 'rgba(255,255,255,.18)' : 'rgba(16,19,24,.08)'; x.stroke(); x.restore();
-  st.forEach(([l, v], i) => { const cx = 60 + 160 + i * 320; T(x, rcUp(v), cx, Y + 160, {d: 1, size: 120, c: ink, a: 'center', w: 400}); T(x, rcUp(l), cx, Y + 215, {size: 26, w: 600, c: ink, a: 'center', ls: 4}); });
-}
-const RC_STYLES = [['strava', 'Strava'], ['box', 'Wrapped'], ['sticker', 'Anello'], ['bar', 'Barra']];
-let rc = {w: null, style: 'strava', ink: '#ffffff', col: 'lime', bg: 'foto'};
+const RC_STYLES = [['classic', 'Classico'], ['route', 'Percorso'], ['ticket', 'Scontrino'], ['pills', 'Capsule'], ['days', 'Giorni'], ['glass', 'Vetro'], ['sticker', 'Anello']];
+let rc = {w: null, style: 'classic', ink: '#ffffff', bg: 'foto'};
 async function rcDraw() {
   await rcFontsReady();
   const d = (location.hostname === 'localhost' && window.__rcMock) || recapData(rc.w), av = await rcLoadAvatar(), c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
   const x = c.getContext('2d');
-  ({strava: rcStrava, box: rcBox, sticker: rcSticker, bar: rcBar})[rc.style](x, d, av, rc.ink, rc.col);
+  ({classic: rcClassic, route: rcRouteStyle, ticket: rcTicket, pills: rcPills, days: rcBarsDays, glass: rcGlass, sticker: rcSticker}[rc.style] || rcClassic)(x, d, av, rc.ink);
   return c;
 }
 async function openRecap(w) {
@@ -3398,7 +3433,7 @@ async function openRecap(w) {
   sheet.innerHTML = `${sheetTop('Recap della settimana')}
     <div class="chips" style="flex-wrap:wrap;margin:8px 0">${[[cw, 'Questa settimana'], [cw - 1, 'Settimana scorsa']].filter(([v]) => v >= 0).map(([v, n]) => `<button type="button" data-rcw="${v}" aria-pressed="${rc.w === v}">${n}</button>`).join('')}</div>
     <div class="chips" style="flex-wrap:wrap;margin:0 0 8px">${RC_STYLES.map(([k, n]) => `<button type="button" data-rcs="${k}" aria-pressed="${rc.style === k}">${n}</button>`).join('')}</div>
-    <div class="chips" style="flex-wrap:wrap;margin:0 0 10px">${rc.style === 'box' ? [['lime', 'Lime'], ['arancio', 'Tramonto'], ['viola', 'Viola'], ['nero', 'Nero']].map(([v, n]) => `<button type="button" data-rcc="${v}" aria-pressed="${rc.col === v}">${n}</button>`).join('') : [['#ffffff', 'Testo bianco'], ['#101318', 'Testo nero']].map(([v, n]) => `<button type="button" data-rci="${v}" aria-pressed="${rc.ink === v}">${n}</button>`).join('')}
+    <div class="chips" style="flex-wrap:wrap;margin:0 0 10px">${rc.style === 'glass' ? '' : [['#ffffff', 'Testo bianco'], ['#101318', 'Testo nero']].map(([v, n]) => `<button type="button" data-rci="${v}" aria-pressed="${rc.ink === v}">${n}</button>`).join('')}
       <button type="button" data-rcbg="1" aria-pressed="${rc.bg === 'foto'}">Anteprima su foto</button></div>
     <div class="rcprev ${rc.bg === 'foto' ? 'photo' : ''}"><img id="rcImg" alt="Anteprima del recap"></div>
     <p class="obhint">Il PNG ha lo sfondo trasparente: aprilo nelle storie di Instagram sopra un tuo selfie o una foto della giornata.</p>
