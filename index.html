@@ -77,6 +77,7 @@ nav.tabs a[aria-current=page]{background:light-dark(#fff,rgba(255,255,255,.12));
 .tile .val small{font-size:12px;font-weight:700;color:var(--soft);letter-spacing:0;text-transform:uppercase}
 .vo2hero{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:center;margin:14px 0 10px;padding:14px;border-radius:24px;background:radial-gradient(120% 120% at 10% 50%,var(--t) 0%,transparent 70%),var(--field)}.vo2hero img{width:84px;height:84px;filter:drop-shadow(0 10px 12px rgba(200,60,110,.25))}.vo2hero b{display:block;font-size:40px;font-weight:800;letter-spacing:-.03em;line-height:1}.vo2hero b small{font-size:13px;font-weight:700;color:var(--soft);letter-spacing:0}.vo2hero span{display:block;font-size:13px;color:var(--soft);font-weight:600;margin-top:4px}.vo2hero em{display:block;font-style:normal;font-size:13px;font-weight:700;color:var(--a);margin-top:4px}
 .vo2bar{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 2px 14px}.vo2bar span{text-align:center}.vo2bar i{display:block;height:8px;border-radius:5px;background:var(--field)}.vo2bar span.on i{background:linear-gradient(90deg,#ff7aa2,#e0244a);box-shadow:0 2px 8px rgba(224,36,74,.35)}.vo2bar small{display:block;font-size:10.5px;font-weight:700;color:var(--soft);margin-top:5px}.vo2bar span.on small{color:var(--ink)}
+.fitdesc{white-space:pre-wrap;font:600 13.5px/1.5 inherit;font-family:inherit;background:var(--field);border-radius:16px;padding:12px 14px;margin:4px 0 0;max-height:220px;overflow:auto}
 .vo2p{font-size:14px;line-height:1.5;color:var(--ink);margin:0 4px 10px}
 .tile .tl .okm{flex:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(160deg,#5fe07f,#2fb350) center/100% no-repeat;box-shadow:0 2px 5px rgba(47,179,80,.35),inset 0 1px 0 rgba(255,255,255,.45);position:relative}.tile .tl .okm::after{content:'';position:absolute;left:6.5px;top:3.5px;width:3.5px;height:7.5px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .tile img.il{position:absolute;right:-6%;top:54%;transform:translateY(-50%) rotate(-4deg);width:min(56%,124px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 12px 14px rgba(30,50,90,.22))}
@@ -543,7 +544,7 @@ const IMG = {shoe: 'g_shoe', kettle: 'g_kettle', dumbbell: 'g_dumbbell', heart: 
 const FACES = ['me','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12'];
 let avatar = 'me';
 try { const a = localStorage.getItem('scheda100k-avatar2'); if (FACES.includes(a)) avatar = a; } catch (e) {}
-const AV = '20261129h';
+const AV = '20261201a';
 let avatarImg = null; try { avatarImg = localStorage.getItem('scheda100k-avimg'); } catch (e) {}
 const ico = (name, cls = '') => name === 'avatar' && !avatarImg && !isOwner ? `<img class="${cls}" src="em/anon.png?v=${AV}" alt="" draggable="false">` : name === 'avatar' && avatarImg ? `<img class="${cls}" src="${avatarImg}" alt="" draggable="false">` : `<img class="${cls}" src="em/${name === 'avatar' ? avatar : (/^(g_|m_|f_)/.test(name) ? name : (IMG[name] || 'sparkles'))}.png?v=${AV}" alt="" draggable="false">`;
 
@@ -1682,6 +1683,81 @@ function sessSummary(iso, ss) {
   const sm = strMinutes(iso, l) || (l.t0 && num(ss.min) ? {m: num(ss.min), est: true} : null), mins = sm ? sm.m : 0;
   return `<div class="ssum"><button type="button" class="ssdur" data-dur="${esc(ss.id)}" aria-label="Correggi la durata"><small>Durata ✎</small><b>${mins ? (sm.est ? '≈ ' : '') + (mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + "'" : mins + "'") : '–'}</b></button><span><small>Volume</small><b>${fmt(vol, 0)} kg</b></span><span><small>Serie</small><b>${done}/${tot}</b></span></div>`;
 }
+/* ================= esportazione FIT per Strava (pesi): file "attività" come quelli dei Garmin, con una serie FIT per ogni serie fatta ================= */
+const FIT_CAT = [[/panca|bench|distensioni/, 0], [/polpacc|calf|tibial|dorsifless/, 1], [/carry|farmer|valigia|suitcase/, 3], [/chop|lift a mezzo|tergicristall|rotazion/, 4], [/crunch|curl-up/, 6], [/curl/, 7], [/stacco|rdl|good morning/, 8], [/croci|fly|pec deck/, 9], [/hip thrust|ponte|bridge|glute/, 10], [/abduz|clamshell|monster|abductor|adduz|adductor|copenhagen/, 11], [/swing/, 12], [/iperestension|hyperext|reverse hyper/, 13], [/alzate|raise laterali|tirate al mento/, 14], [/leg curl|femorali|nordic/, 15], [/leg raise|sollevamento delle gambe|knee raise|gambe alla sbarra/, 16], [/affond|bulgar|step|split|lunge|skater|pistol/, 17], [/girata|strappo|slancio|clean|snatch|jerk/, 18], [/plank|hollow|dead bug|bird dog|pallof/, 19], [/salt|balz|pogo|box jump|hop|bound|skip/, 20], [/trazion|lat machine|pulldown|pull up|chin/, 21], [/piegament|push up|flessioni/, 22], [/rematore|pulley|row|face pull|rematori/, 23], [/lento|military|shoulder press|arnold|push press/, 24], [/rotazioni esterne|y-t-w|w-y-t|cuffia/, 25], [/scrollate|shrug/, 26], [/sit-up|sit up/, 27], [/squat|leg press|hack|pressa|leg extension|wall sit/, 28], [/tricipit|french|push down|pushdown|dip|skull|kickback/, 30]];
+const fitCat = n => { const t = String(n || '').toLowerCase(); for (const [re, c] of FIT_CAT) if (re.test(t)) return c; return 65534; };
+const FIT_CRC = [0x0000, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401, 0xA001, 0x6C00, 0x7800, 0xB401, 0x5000, 0x9C01, 0x8801, 0x4400];
+function fitCrc(bytes, crc = 0) { for (const b of bytes) { let t = FIT_CRC[crc & 0xF]; crc = (crc >> 4) & 0x0FFF; crc = crc ^ t ^ FIT_CRC[b & 0xF]; t = FIT_CRC[crc & 0xF]; crc = (crc >> 4) & 0x0FFF; crc = crc ^ t ^ FIT_CRC[(b >> 4) & 0xF]; } return crc; }
+function fitWriter() {
+  const out = [], defs = {}; let nextLocal = 0;
+  const put = (v, size, base) => { if (base === 0x07) { const e = new TextEncoder().encode(String(v || '')).slice(0, size - 1); for (let i = 0; i < size; i++) out.push(i < e.length ? e[i] : 0); return; } for (let i = 0; i < size; i++) out.push((v / 2 ** (8 * i)) & 0xFF); };
+  return {
+    // fields: [[numero campo, byte, tipo base, valore]]
+    msg(global, fields) {
+      const sig = global + ':' + fields.map(f => f[0] + '/' + f[1] + '/' + f[2]).join(',');
+      let lt = defs[sig];
+      if (lt == null) { lt = defs[sig] = nextLocal++ % 16; out.push(0x40 | lt, 0, 0, global & 0xFF, global >> 8, fields.length); for (const [n, sz, b] of fields) out.push(n, sz, b); }
+      out.push(lt); for (const [, sz, b, v] of fields) put(v, sz, b);
+    },
+    bytes() {
+      const data = Uint8Array.from(out), h = new Uint8Array(14), dv = new DataView(h.buffer);
+      h[0] = 14; h[1] = 0x20; dv.setUint16(2, 2132, true); dv.setUint32(4, data.length, true); h.set([0x2E, 0x46, 0x49, 0x54], 8); dv.setUint16(12, fitCrc(h.subarray(0, 12)), true);
+      const all = new Uint8Array(14 + data.length + 2); all.set(h, 0); all.set(data, 14); new DataView(all.buffer).setUint16(14 + data.length, fitCrc(all.subarray(0, 14 + data.length)), true); return all;
+    }
+  };
+}
+function strengthExport(iso, ss) {
+  const l = sessLog(iso, ss.id), rows = [];
+  const order = exList(ss.sess).map(it => it.k).concat(Object.keys(l.sets || {}));
+  for (const k of [...new Set(order)]) { const arr = (l.sets || {})[k] || [], sd = (l.sd && l.sd[k]) || [], e = EXD(k); arr.forEach((x, i) => { if (!sd[i]) return; rows.push({k, n: e.n, u: e.u, a: num(x && x[0]), b: num(x && x[1])}); }); }
+  if (!rows.length) return null;
+  const sm = strMinutes(iso, Object.assign({}, l, {done: true})), D = Math.round(((sm && sm.m) || num(ss.min) || rows.length * 3) * 60);
+  const start = l.t0 ? Math.round(l.t0 / 1000) : Math.round(new Date(iso + 'T18:00:00').getTime() / 1000), T = u => u - 631065600, end = start + D;
+  const kg = (lastBody('kg') || {}).v || num(profile.kg) || 75, kcal = Math.round(5 * kg * D / 3600);
+  const w = fitWriter(), slot = D / rows.length, names = [...new Set(rows.map(r => r.n))];
+  w.msg(0, [[0, 1, 0x00, 4], [1, 2, 0x84, 255], [2, 2, 0x84, 1], [3, 4, 0x8C, 100100], [4, 4, 0x86, T(start)]]);
+  w.msg(12, [[0, 1, 0x00, 10], [1, 1, 0x00, 20], [3, 32, 0x07, ss.title || 'Pesi']]);
+  names.forEach((n, i) => w.msg(264, [[254, 2, 0x84, i], [0, 2, 0x84, fitCat(n)], [1, 2, 0x84, 0xFFFF], [2, 48, 0x07, n]]));
+  w.msg(21, [[253, 4, 0x86, T(start)], [0, 1, 0x00, 0], [1, 1, 0x00, 0]]);
+  let idx = 0;
+  rows.forEach((r, i) => {
+    const s0 = Math.round(start + i * slot), act = Math.max(20, Math.min(slot * 0.45, r.u === SEC ? (r.a || 30) : (r.b || 8) * 4)), s1 = Math.round(s0 + act);
+    const reps = r.u === SEC || r.u === CARRY || r.u === CARDIO ? 0xFFFF : Math.min(500, Math.round(r.b || 0)), wt = r.u === KG && r.a != null ? Math.round(r.a * 16) : r.u === BW && r.a ? Math.round(r.a * 16) : 0;
+    const cat = fitCat(r.n), step = names.indexOf(r.n);
+    w.msg(225, [[254, 4, 0x86, T(s1)], [0, 4, 0x86, Math.round(act * 1000)], [3, 2, 0x84, reps], [4, 2, 0x84, wt], [5, 1, 0x02, 1], [6, 4, 0x86, T(s0)], [7, 2, 0x84, cat], [8, 2, 0x84, 0xFFFF], [9, 2, 0x84, 1], [10, 2, 0x84, idx++], [11, 2, 0x84, step]]);
+    const restEnd = Math.round(start + (i + 1) * slot);
+    if (i < rows.length - 1 && restEnd > s1) w.msg(225, [[254, 4, 0x86, T(restEnd)], [0, 4, 0x86, (restEnd - s1) * 1000], [3, 2, 0x84, 0xFFFF], [4, 2, 0x84, 0xFFFF], [5, 1, 0x02, 0], [6, 4, 0x86, T(s1)], [7, 2, 0x84, 0xFFFF], [8, 2, 0x84, 0xFFFF], [9, 2, 0x84, 1], [10, 2, 0x84, idx++], [11, 2, 0x84, 0xFFFF]]);
+  });
+  w.msg(21, [[253, 4, 0x86, T(end)], [0, 1, 0x00, 0], [1, 1, 0x00, 4]]);
+  w.msg(19, [[253, 4, 0x86, T(end)], [254, 2, 0x84, 0], [0, 1, 0x00, 9], [1, 1, 0x00, 1], [2, 4, 0x86, T(start)], [7, 4, 0x86, D * 1000], [8, 4, 0x86, D * 1000], [11, 2, 0x84, kcal], [25, 1, 0x00, 10], [39, 1, 0x00, 20]]);
+  w.msg(18, [[253, 4, 0x86, T(end)], [254, 2, 0x84, 0], [0, 1, 0x00, 8], [1, 1, 0x00, 1], [2, 4, 0x86, T(start)], [5, 1, 0x00, 10], [6, 1, 0x00, 20], [7, 4, 0x86, D * 1000], [8, 4, 0x86, D * 1000], [11, 2, 0x84, kcal], [25, 2, 0x84, 0], [26, 2, 0x84, 1]]);
+  const off = -new Date(start * 1000).getTimezoneOffset() * 60;
+  w.msg(34, [[253, 4, 0x86, T(end)], [0, 4, 0x86, D * 1000], [1, 2, 0x84, 1], [2, 1, 0x00, 0], [3, 1, 0x00, 26], [4, 1, 0x00, 1], [5, 4, 0x86, T(end) + off]]);
+  // descrizione da incollare su Strava
+  let vol = 0; const by = {};
+  for (const r of rows) { (by[r.n] = by[r.n] || []).push(r); if (r.u === KG && r.a != null && r.b != null) vol += r.a * r.b; }
+  const line = (n, rs) => { const same = rs.every(r => r.a === rs[0].a && r.b === rs[0].b), f = r => r.u === SEC ? `${r.a || ''}"` : r.u === KG ? `${r.b} @ ${fmt(r.a, 1)} kg` : r.u === BW ? `${r.b}${r.a ? ` @ +${fmt(r.a, 1)} kg` : ''}` : r.u === CARRY ? `${r.b} m @ ${fmt(r.a, 1)} kg` : `${r.a || ''}`;
+    return `${n}: ${same && rs.length > 1 ? rs.length + '×' + f(rs[0]) : rs.map(f).join(', ')}`; };
+  const desc = `${ss.title || 'Pesi'}\n` + Object.entries(by).map(([n, rs]) => line(n, rs)).join('\n') + `\n\n${rows.length} serie${vol ? ` · ${fmt(vol, 0)} kg di volume` : ''} · ${Math.round(D / 60)}'\nDalla mia app 100K`;
+  return {bytes: w.bytes(), desc, name: `100K-${iso}-${String(ss.title || 'pesi').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30)}.fit`};
+}
+async function exportStrava(iso, sid) {
+  const ss = (plan(iso).s || []).find(x => x.id === sid); if (!ss) return;
+  const x = strengthExport(iso, ss); if (!x) return toast('Spunta almeno una serie fatta', true);
+  try { await navigator.clipboard.writeText(x.desc); } catch (e) {}
+  const file = new File([x.bytes], x.name, {type: 'application/octet-stream'});
+  sheet.innerHTML = `<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Su Strava</h2><button class="pillbtn" id="closeSheet" type="button">Chiudi</button></div>
+    <p class="vo2p" style="margin-top:12px">Il file .fit contiene la seduta come la registra un orologio: tipo "Allenamento con i pesi", orario, durata, calorie stimate e ogni serie con esercizio, ripetizioni e kg.</p>
+    <ol class="vo2p" style="padding-left:20px;margin-top:0"><li>Scarica il file.</li><li>Apri <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">strava.com/upload/select</a> (dal telefono, se non si apre, attiva "versione desktop" nel browser) e caricalo.</li><li>Nella descrizione incolla il testo qui sotto: è già copiato.</li></ol>
+    <pre class="fitdesc">${esc(x.desc)}</pre>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px"><button class="btn" type="button" id="fitDl">Scarica .fit</button><button class="btn light" type="button" id="fitCopy">Copia testo</button></div>`;
+  sheet.classList.add('on'); scrim.classList.add('on');
+  document.getElementById('fitDl').onclick = async () => {
+    if (navigator.canShare && navigator.canShare({files: [file]})) { try { await navigator.share({files: [file], title: x.name}); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = x.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  };
+  document.getElementById('fitCopy').onclick = async () => { try { await navigator.clipboard.writeText(x.desc); toast('Testo copiato'); } catch (e) { toast('Non riesco a copiare', true); } };
+}
 /* ---- timer di recupero ---- */
 const restEl = document.createElement('div'); restEl.id = 'rest'; document.body.appendChild(restEl);
 let restEnd = 0, restTot = 0, restIv = null;
@@ -1702,7 +1778,7 @@ function strengthBlock(iso, ss) {
   const extra = Object.keys(l.sets || {}).filter(k => !keys.includes(k) && (l.sets[k] || []).some(x => x && (x[0] !== '' || x[1] !== '')));
   const isCustom = !!(custom.sess && custom.sess[ss.sess]) && !!SESS[ss.sess];
   return sessSummary(iso, ss) + list.map((it, i) => exBlock(iso, ss, it, i, list.length)).join('') + extra.map(k => exBlock(iso, ss, {k}, -1, 0)).join('') +
-    `<div class="exadd"><button class="pillbtn" data-addex="${ss.sess}">+ Aggiungi esercizio</button>${isCustom ? `<button class="ghost2" data-reset="${ss.sess}">Ripristina originale</button>` : ''}</div>`;
+    `<div class="exadd"><button class="pillbtn" data-addex="${ss.sess}">+ Aggiungi esercizio</button>${Object.values(l.sd || {}).some(a => (a || []).some(Boolean)) ? `<button class="pillbtn" data-fit="${esc(ss.id)}">Esporta su Strava</button>` : ''}${isCustom ? `<button class="ghost2" data-reset="${ss.sess}">Ripristina originale</button>` : ''}</div>`;
 }
 function card(iso, ss, num) {
   const l = sessLog(iso, ss.id), cat = CATS[ss.cat];
@@ -3688,6 +3764,7 @@ viewEl.addEventListener('click', e => {
   else if (b.dataset.act === 'push') enablePush().catch(() => toast('Notifiche non disponibili', true));
   else if (b.dataset.act === 'pushoff') { if (confirm('Spengo le notifiche su questo telefono?')) disablePush(); }
   else if (b.dataset.stage) { const keep = document.getElementById('mapwrap'), sx = keep && keep.scrollLeft, sy = keep && keep.scrollTop; mapOpen = b.dataset.stage === 'x' || +b.dataset.stage === mapOpen ? null : +b.dataset.stage; render(); const w = document.getElementById('mapwrap'); if (w && keep) { w.scrollLeft = sx; w.scrollTop = sy; } }
+  else if (b.dataset.fit !== undefined) exportStrava(cur, b.dataset.fit);
   else if (b.dataset.dur !== undefined) {
     const s = editSess(cur, b.dataset.dur), v = prompt('Quanto è durata la seduta, in minuti?', num(s.dur) || '');
     if (v === null) return; const m = num(v); s.dur = m && m > 0 && m < 600 ? Math.round(m) : null; if (!s.dur) delete s.dur; queueSave(cur); render();
