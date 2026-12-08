@@ -79,6 +79,7 @@ nav.tabs a[aria-current=page]{background:light-dark(#fff,rgba(255,255,255,.12));
 .vo2bar{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 2px 14px}.vo2bar span{text-align:center}.vo2bar i{display:block;height:8px;border-radius:5px;background:var(--field)}.vo2bar span.on i{background:linear-gradient(90deg,#ff7aa2,#e0244a);box-shadow:0 2px 8px rgba(224,36,74,.35)}.vo2bar small{display:block;font-size:10.5px;font-weight:700;color:var(--soft);margin-top:5px}.vo2bar span.on small{color:var(--ink)}
 .fitdesc{white-space:pre-wrap;font:600 13.5px/1.5 inherit;font-family:inherit;background:var(--field);border-radius:16px;padding:12px 14px;margin:4px 0 0;max-height:220px;overflow:auto}
 .fmhead{margin:4px 0 8px}.fmstate{display:flex;align-items:baseline;gap:8px}.fmstate b{font-size:22px;font-weight:800;letter-spacing:-.02em}.fmstate span{font-size:13px;font-weight:700;color:var(--soft)}.fmhead p{margin:4px 0 8px;font-size:14px;line-height:1.45}.fmkeys{display:flex;gap:14px}.fmk{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--soft)}.fmk b{color:var(--ink)}.fmk i{width:12px;height:4px;border-radius:2px}
+.wcbtn{margin:10px 0 0}
 .vo2p{font-size:14px;line-height:1.5;color:var(--ink);margin:0 4px 10px}
 .tile .tl .okm{flex:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(160deg,#5fe07f,#2fb350) center/100% no-repeat;box-shadow:0 2px 5px rgba(47,179,80,.35),inset 0 1px 0 rgba(255,255,255,.45);position:relative}.tile .tl .okm::after{content:'';position:absolute;left:6.5px;top:3.5px;width:3.5px;height:7.5px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .tile img.il{position:absolute;right:-6%;top:54%;transform:translateY(-50%) rotate(-4deg);width:min(56%,124px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 12px 14px rgba(30,50,90,.22))}
@@ -545,7 +546,7 @@ const IMG = {shoe: 'g_shoe', kettle: 'g_kettle', dumbbell: 'g_dumbbell', heart: 
 const FACES = ['me','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12'];
 let avatar = 'me';
 try { const a = localStorage.getItem('scheda100k-avatar2'); if (FACES.includes(a)) avatar = a; } catch (e) {}
-const AV = '20261208a';
+const AV = '20261208b';
 let avatarImg = null; try { avatarImg = localStorage.getItem('scheda100k-avimg'); } catch (e) {}
 const ico = (name, cls = '') => name === 'avatar' && !avatarImg && !isOwner ? `<img class="${cls}" src="em/anon.png?v=${AV}" alt="" draggable="false">` : name === 'avatar' && avatarImg ? `<img class="${cls}" src="${avatarImg}" alt="" draggable="false">` : `<img class="${cls}" src="em/${name === 'avatar' ? avatar : (/^(g_|m_|f_)/.test(name) ? name : (IMG[name] || 'sparkles'))}.png?v=${AV}" alt="" draggable="false">`;
 
@@ -1590,9 +1591,15 @@ function fieldsRun(iso, ss, test) {
   const pace = num(l.min) && num(l.km) ? num(l.min) / num(l.km) : null;
   return `<div class="fields">${h}</div>` + (pace ? `<p class="pace">Passo medio <b>${paceFmt(pace)}/km</b>${l.cad ? ` · cadenza <b>${l.cad}</b> passi/min` : ''}</p>` : '')
     + (l.gpx ? gpxPanel(iso, ss, l, test) : '')
+    + (num(l.min) || num(l.km) ? `<button type="button" class="pillbtn wcbtn" data-wcard="${esc(ss.id)}" data-iso="${iso}">Condividi la corsa</button>` : '')
     + `<label class="gpxbtn">${ico('watch')}<span>${l.gpx ? 'Reimporta' : 'Importa'} dall'orologio (file GPX)</span><input type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" data-gpx="${ss.id}" data-iso="${iso}" hidden></label>`;
 }
 /* ---------- import GPX: durata, km, battiti, dislivello, cadenza, split per km e grafico ---------- */
+// traccia GPS compressa (algoritmo polyline di Google): una stringa corta, perché Firestore non accetta array dentro array
+function polyEnc(pts) { let o = '', pl = 0, pn = 0; const e = v => { v = v < 0 ? ~(v << 1) : v << 1; let r = ''; while (v >= 0x20) { r += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } return r + String.fromCharCode(v + 63); };
+  for (const p of pts) { const la = Math.round(p.lat * 1e5), lo = Math.round(p.lon * 1e5); o += e(la - pl) + e(lo - pn); pl = la; pn = lo; } return o; }
+function polyDec(str) { const out = []; let i = 0, la = 0, lo = 0; const d = () => { let r = 0, sh = 0, b; do { b = str.charCodeAt(i++) - 63; r |= (b & 0x1f) << sh; sh += 5; } while (b >= 0x20); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < str.length) { la += d(); lo += d(); out.push([la / 1e5, lo / 1e5]); } return out; }
 function parseGpx(txt) {
   const x = new DOMParser().parseFromString(txt, 'application/xml'), out = [];
   for (const p of x.getElementsByTagName('trkpt')) {
@@ -1619,7 +1626,9 @@ function gpxSummary(pts, start, endAt) {
   { const tail = gpxSeg(pts, last.m, end); if (tail && tail.km >= 0.3) splits.push({km: k - 1 + Math.round(tail.km * 10) / 10, p: r1(tail.min / tail.km), hr: tail.hr ? Math.round(tail.hr) : null}); }
   const ser = {m: [], hr: [], p: [], e: []};
   for (let t = 0; t < end; t += 0.5) { const seg = gpxSeg(pts, t, t + 0.5); if (!seg || !seg.km) continue; ser.m.push(r1(t)); ser.hr.push(seg.hr ? Math.round(seg.hr) : null); ser.p.push(Math.min(15, r1(seg.min / seg.km))); const e = pts.find(p => p.m >= t); ser.e.push(e && e.ele != null ? Math.round(e.ele) : null); }
-  const out = {start: r1(a), tot: r1(end), km: r1(main.km * 100) / 100, splits, ser, cad: main.cad, down: Math.round(main.down)};
+  const step = Math.max(1, Math.ceil(pts.length / 260)), tr = pts.filter((p, i) => i % step === 0 || i === pts.length - 1).filter(p => p.lat && p.lon);
+  const out = {start: r1(a), tot: r1(end), km: r1(main.km * 100) / 100, splits, ser, cad: main.cad, down: Math.round(main.down), trk: tr.length > 5 ? polyEnc(tr) : undefined};
+  if (!out.trk) delete out.trk;
   if (a > 0) { const wu = gpxSeg(pts, 0, a); out.wu = {min: r1(wu.min), km: Math.round(wu.km * 100) / 100, hr: wu.hr ? Math.round(wu.hr) : null}; }
   return {main, out};
 }
@@ -1796,7 +1805,7 @@ function strengthBlock(iso, ss) {
   const extra = Object.keys(l.sets || {}).filter(k => !keys.includes(k) && (l.sets[k] || []).some(x => x && (x[0] !== '' || x[1] !== '')));
   const isCustom = !!(custom.sess && custom.sess[ss.sess]) && !!SESS[ss.sess];
   return sessSummary(iso, ss) + list.map((it, i) => exBlock(iso, ss, it, i, list.length)).join('') + extra.map(k => exBlock(iso, ss, {k}, -1, 0)).join('') +
-    `<div class="exadd"><button class="pillbtn" data-addex="${ss.sess}">+ Aggiungi esercizio</button>${Object.values(l.sd || {}).some(a => (a || []).some(Boolean)) ? `<button class="pillbtn" data-fit="${esc(ss.id)}">Esporta su Strava</button>` : ''}${isCustom ? `<button class="ghost2" data-reset="${ss.sess}">Ripristina originale</button>` : ''}</div>`;
+    `<div class="exadd"><button class="pillbtn" data-addex="${ss.sess}">+ Aggiungi esercizio</button>${Object.values(l.sd || {}).some(a => (a || []).some(Boolean)) ? `<button class="pillbtn" data-wcard="${esc(ss.id)}" data-iso="${iso}">Condividi</button><button class="pillbtn" data-fit="${esc(ss.id)}">Esporta su Strava</button>` : ''}${isCustom ? `<button class="ghost2" data-reset="${ss.sess}">Ripristina originale</button>` : ''}</div>`;
 }
 function card(iso, ss, num) {
   const l = sessLog(iso, ss.id), cat = CATS[ss.cat];
@@ -3782,6 +3791,128 @@ sheet.addEventListener('click', async e => {
   }
 });
 
+/* ================= scheda vetro di un singolo allenamento (PNG trasparente 1080x1920 per le storie) ================= */
+const wcDate = iso => `${DLONG[dayIdx(iso)]} ${dnum(iso)} ${MONTHS[+iso.slice(5, 7) - 1]}`;
+function wcGlass(x, X, Y, W, H) {
+  x.save(); const g = x.createLinearGradient(X, Y, X + W, Y + H); g.addColorStop(0, 'rgba(255,255,255,.30)'); g.addColorStop(1, 'rgba(255,255,255,.10)'); x.fillStyle = g; x.beginPath(); x.roundRect(X, Y, W, H, 64); x.fill();
+  x.lineWidth = 2.5; const gs = x.createLinearGradient(X, Y, X + W, Y + H); gs.addColorStop(0, 'rgba(255,255,255,.75)'); gs.addColorStop(1, 'rgba(255,255,255,.15)'); x.strokeStyle = gs; x.stroke(); x.restore();
+}
+function wcHead(x, av, X, Y, W, iso, title) {
+  rcFace(x, av, X + 120, Y + 125, 62, 'rgba(255,255,255,.7)');
+  let tt = title; x.save(); x.font = `800 44px ${FT}`; while (x.measureText(tt).width > W - 205 - 190 && tt.length > 4) tt = tt.slice(0, -1); x.restore();
+  T(x, tt === title ? title : tt.trim() + '…', X + 205, Y + 118, {size: 44, w: 800});
+  T(x, wcDate(iso), X + 206, Y + 165, {size: 28, w: 600, c: 'rgba(255,255,255,.8)'});
+  T(x, '100K', X + W - 66, Y + 120, {d: 1, size: 50, w: 400, a: 'right', ls: 3});
+}
+function wcStats(x, X, Y, W, st, big) {
+  const n = st.length, cw = (W - 140) / n;
+  st.forEach(([l, v, u], i) => { const cx = X + 70 + i * cw, yy = Y + (big ? 80 : 66), sz = big ? 70 : 56; T(x, l, cx, Y, {size: 27, w: 600, c: 'rgba(255,255,255,.8)'}); let w = T(x, v, cx, yy, {size: sz, w: 800, ls: -1}); if (u && w + 60 < cw - 10) T(x, u, cx + w + 8, yy, {size: 26, w: 600, c: 'rgba(255,255,255,.8)'}); else if (u) T(x, u, cx, yy + 34, {size: 24, w: 600, c: 'rgba(255,255,255,.8)'}); });
+}
+function wcRoute(x, trk, X, Y, W, H) {
+  const pts = polyDec(trk); if (pts.length < 5) return false;
+  const lat0 = pts.reduce((a, p) => a + p[0], 0) / pts.length, k = Math.cos(lat0 * Math.PI / 180), xs = pts.map(p => p[1] * k), ys = pts.map(p => -p[0]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), sc = Math.min(W / (x1 - x0 || 1e-6), H / (y1 - y0 || 1e-6)) * 0.92;
+  const ox = X + (W - (x1 - x0) * sc) / 2, oy = Y + (H - (y1 - y0) * sc) / 2, P = pts.map((p, i) => [ox + (xs[i] - x0) * sc, oy + (ys[i] - y0) * sc]);
+  const path = () => { x.beginPath(); P.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); };
+  x.save(); x.lineJoin = x.lineCap = 'round';
+  x.shadowColor = 'rgba(255,90,31,.8)'; x.shadowBlur = 30; const gr = x.createLinearGradient(X, Y, X + W, Y + H); gr.addColorStop(0, '#FF8A3D'); gr.addColorStop(1, RC_ORANGE);
+  x.strokeStyle = gr; x.lineWidth = 11; path(); x.stroke(); x.restore();
+  const dot = ([a, b], c) => { x.save(); x.fillStyle = '#fff'; x.beginPath(); x.arc(a, b, 15, 0, Math.PI * 2); x.fill(); x.fillStyle = c; x.beginPath(); x.arc(a, b, 9, 0, Math.PI * 2); x.fill(); x.restore(); };
+  dot(P[0], '#34C759'); dot(P[P.length - 1], RC_ORANGE); return true;
+}
+function wcChart(x, g, X, Y, W, H) {
+  const s = g && g.ser; if (!s || s.m.length < 3) return false;
+  const maxM = s.m[s.m.length - 1] || 1, hrs = s.hr.filter(Boolean), ps = s.p.filter(Boolean), es = s.e.filter(v => v != null);
+  const Xm = m => X + m / maxM * W;
+  if (es.length > 2) { const lo = Math.min(...es), hi = Math.max(...es), Ye = v => Y + H - (v - lo) / (hi - lo || 1) * H * 0.45; x.save(); x.beginPath(); x.moveTo(X, Y + H); s.e.forEach((v, i) => { if (v != null) x.lineTo(Xm(s.m[i]), Ye(v)); }); x.lineTo(X + W, Y + H); x.closePath(); x.fillStyle = 'rgba(255,255,255,.16)'; x.fill(); x.restore(); }
+  const line = (arr, Yf, col, lw) => { x.save(); x.strokeStyle = col; x.lineWidth = lw; x.lineJoin = x.lineCap = 'round'; x.beginPath(); let st = false; arr.forEach((v, i) => { if (v == null) { st = false; return; } const a = Xm(s.m[i]), b = Yf(v); if (!st) { x.moveTo(a, b); st = true; } else x.lineTo(a, b); }); x.stroke(); x.restore(); };
+  const smooth = (arr, k) => arr.map((v, i) => { if (v == null) return null; const w = arr.slice(Math.max(0, i - k), i + k + 1).filter(z => z != null); return w.reduce((a, b) => a + b, 0) / w.length; });
+  if (ps.length) { const sp = smooth(s.p.map(v => v == null ? null : Math.min(v, 12)), 3), pv = sp.filter(v => v != null), pl = Math.min(...pv), ph = Math.min(Math.max(...pv), pl + 4); line(sp, v => Y + (Math.min(v, ph) - pl) / (ph - pl || 1) * H * 0.9 + H * 0.05, 'rgba(110,170,255,.95)', 4); }
+  if (hrs.length) { const lo = Math.min(...hrs) - 5, hi = Math.max(...hrs) + 5; line(smooth(s.hr, 1), v => Y + H - (v - lo) / (hi - lo) * H, '#FF4D6D', 5); }
+  return true;
+}
+function wcZones(x, g, X, Y, W) {
+  const zz = zonesOf().z, s = g && g.ser; if (!zz || !s) return false; const t = [0, 0, 0, 0, 0];
+  s.hr.forEach(h => { if (!h) return; let z = zz.findIndex(([a, b]) => h >= a && h <= b); if (z < 0) z = h < zz[0][0] ? 0 : 4; t[z]++; });
+  const tot = t.reduce((a, b) => a + b, 0); if (!tot) return false;
+  const col = ['#8ED1FC', '#34C759', '#FFD60A', '#FF9F0A', '#FF453A']; let cx = X;
+  t.forEach((v, i) => { if (!v) return; const w = W * v / tot; x.save(); x.fillStyle = col[i]; x.beginPath(); x.roundRect(cx, Y, Math.max(6, w - 6), 16, 8); x.fill(); x.restore(); cx += w; });
+  let lx = X; t.forEach((v, i) => { if (!v || v / tot < 0.06) return; T(x, `Z${i + 1}`, lx, Y + 58, {size: 26, w: 800, c: col[i]}); lx += T(x, `Z${i + 1}`, -999, -999, {size: 26, w: 800}) + 8; lx += T(x, `${Math.round(100 * v / tot)}%`, lx, Y + 58, {size: 26, w: 600, c: 'rgba(255,255,255,.85)'}) + 28; });
+  return true;
+}
+function wcRun(x, iso, ss, l, av) {
+  const g = l.gpx, km = num(l.km), min = num(l.min), hr = num(l.hr), dp = num(l.dp), pace = km && min ? min / km : null, hasTrk = g && g.trk, hasCh = g && g.ser && g.ser.m.length > 2;
+  const X = 90, W = 900, H = 330 + (hasTrk ? 520 : 0) + 200 + 160 + (hasCh ? 380 : 0) + (hasCh && zonesOf().z ? 110 : 0) - 30, Y = Math.max(40, 960 - H / 2); let y = Y;
+  wcGlass(x, X, Y, W, H); wcHead(x, av, X, Y, W, iso, ss.title || 'Corsa'); y += 250;
+  if (hasTrk && wcRoute(x, g.trk, X + 70, y, W - 140, 480)) y += 540;
+  wcStats(x, X, y, W, [['Distanza', km ? fmt(km, 2).replace(/,?0+$/, '') : '–', 'km'], ['Tempo', min ? rcTime(min) : '–'], ['Passo', pace ? paceFmt(pace) : '–', '/km']], true); y += 170;
+  x.save(); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(X + 70, y, W - 140, 2); x.restore(); y += 70;
+  wcStats(x, X, y, W, [['FC media', hr ? String(Math.round(hr)) : '–', 'bpm'], ['Dislivello', dp != null ? String(Math.round(dp)) : '0', 'm'], ['Cadenza', l.cad ? String(l.cad) : g && g.cad ? String(g.cad) : '–', l.cad || (g && g.cad) ? 'passi' : '']]); y += 130;
+  if (hasCh) { y += 30; wcChart(x, g, X + 70, y, W - 140, 270); y += 290; let lx = X + 70; [['Battito', '#FF4D6D'], ['Passo', 'rgba(110,170,255,.95)'], ['Altimetria', 'rgba(255,255,255,.5)']].forEach(([n, c]) => { x.save(); x.fillStyle = c; x.beginPath(); x.roundRect(lx, y + 12, 30, 8, 4); x.fill(); x.restore(); lx += 42; lx += T(x, n, lx, y + 26, {size: 26, w: 600, c: 'rgba(255,255,255,.85)'}) + 34; }); y += 60;
+    if (wcZones(x, g, X + 70, y + 20, W - 140)) y += 110; }
+}
+function wcStrengthData(iso, ss) {
+  const l = sessLog(iso, ss.id), rows = [], sets = {petto: 0, dorso: 0, spalle: 0, braccia: 0, gambe: 0, posteriore: 0, polpacci: 0, core: 0};
+  const order = exList(ss.sess).map(it => it.k).concat(Object.keys(l.sets || {}));
+  for (const k of [...new Set(order)]) { const arr = (l.sets || {})[k] || [], sd = (l.sd && l.sd[k]) || [], e = EXD(k); arr.forEach((xx, i) => { if (!sd[i]) return; rows.push({k, n: e.n, u: e.u, a: num(xx && xx[0]), b: num(xx && xx[1])}); if (e.g in sets) sets[e.g]++; }); }
+  let vol = 0; const by = {}; for (const r of rows) { (by[r.n] = by[r.n] || []).push(r); if (r.u === KG && r.a != null && r.b != null) vol += r.a * r.b; }
+  const sm = strMinutes(iso, Object.assign({}, l, {done: true})), min = (sm && sm.m) || num(ss.min) || 0;
+  return {rows, sets, vol, by, min};
+}
+async function wcBodyImg(side, sets) {
+  if (!BODY) { try { BODY = await (await fetch('em/body.json')).json(); } catch (e) { return null; } }
+  const b = BODY[bodyGender() + side], lv = n => n <= 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 9 ? 3 : 4, col = ['rgba(255,255,255,.30)', '#ffcfa3', '#ffa45c', '#ff7027', '#d63f07'];
+  let h = '';
+  for (const [slug, paths] of b.parts) { const g = MUSMAP[slug], f = g ? col[lv(sets[g] || 0)] : slug === 'hair' ? 'rgba(255,255,255,.34)' : 'rgba(255,255,255,.2)'; h += `<g fill="${f}" stroke="${g ? 'rgba(20,24,35,.35)' : 'none'}" stroke-width="2">${paths.map(d => `<path d="${d}"/>`).join('')}</g>`; }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.vb}">${b.border.map(d => `<path d="${d}" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="3"/>`).join('')}${h}</svg>`;
+  return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+}
+async function wcStrength(x, iso, ss, av) {
+  const d = wcStrengthData(iso, ss), names = Object.entries(d.by).slice(0, 6);
+  const X = 90, W = 900, H = 250 + 640 + 200 + names.length * 72 + 90, Y = Math.max(40, 960 - H / 2); let y = Y;
+  wcGlass(x, X, Y, W, H); wcHead(x, av, X, Y, W, iso, ss.title || 'Pesi'); y += 230;
+  const [f, b] = await Promise.all([wcBodyImg('f', d.sets), wcBodyImg('b', d.sets)]), bh = 600, bw = bh / 2;
+  if (f) x.drawImage(f, X + W / 2 - bw - 40, y, bw, bh); if (b) x.drawImage(b, X + W / 2 + 40, y, bw, bh);
+  T(x, 'Fronte', X + W / 2 - bw / 2 - 40, y + bh + 34, {size: 24, w: 600, c: 'rgba(255,255,255,.7)', a: 'center'}); T(x, 'Retro', X + W / 2 + bw / 2 + 40, y + bh + 34, {size: 24, w: 600, c: 'rgba(255,255,255,.7)', a: 'center'});
+  y += bh + 90;
+  wcStats(x, X, y, W, [['Durata', d.min ? rcTime(d.min) : '–'], ['Volume', d.vol >= 1000 ? fmt(d.vol / 1000, 1) : String(Math.round(d.vol)), d.vol >= 1000 ? 't' : 'kg'], ['Serie', String(d.rows.length)]], true); y += 150;
+  x.save(); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(X + 70, y, W - 140, 2); x.restore(); y += 62;
+  const f1 = r => r.u === SEC ? `${r.a || ''}"` : r.u === KG ? `${r.b} × ${fmt(r.a, 1)} kg` : r.u === BW ? `${r.b}${r.a ? ` +${fmt(r.a, 1)} kg` : ''}` : r.u === CARRY ? `${fmt(r.a, 1)} kg` : `${r.a || ''}`;
+  for (const [n, rs] of names) {
+    const same = rs.every(r => r.a === rs[0].a && r.b === rs[0].b), right = same && rs.length > 1 ? `${rs.length} × ${f1(rs[0]).replace(' × ', ' @ ').replace(/^(\d+) @/, '$1 @')}` : rs.length > 1 ? `${rs.length} serie · max ${f1(rs.reduce((m, r) => (r.a || 0) > (m.a || 0) ? r : m, rs[0]))}` : f1(rs[0]);
+    const rw = T(x, right, X + W - 70, y, {size: 30, w: 800, a: 'right'}); let nm = n; x.save(); x.font = `600 30px ${FT}`; while (x.measureText(nm).width > W - 160 - rw && nm.length > 4) nm = nm.slice(0, -2); x.restore();
+    T(x, nm === n ? n : nm.trim() + '…', X + 70, y, {size: 30, w: 600, c: 'rgba(255,255,255,.9)'}); y += 72;
+  }
+  if (Object.keys(d.by).length > names.length) T(x, Object.keys(d.by).length - names.length === 1 ? '+ 1 altro esercizio' : `+ altri ${Object.keys(d.by).length - names.length} esercizi`, X + 70, y - 10, {size: 26, w: 600, c: 'rgba(255,255,255,.7)'});
+}
+let wc = {iso: null, sid: null, bg: 'foto'};
+async function wcDraw() {
+  await rcFontsReady(); const ss = (plan(wc.iso).s || []).find(z => z.id === wc.sid); if (!ss) return null;
+  const av = await rcLoadAvatar(), c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d');
+  if (['run', 'test', 'stair'].includes(ss.kind)) wcRun(x, wc.iso, ss, sessLog(wc.iso, ss.id), av); else await wcStrength(x, wc.iso, ss, av);
+  return c;
+}
+async function openWorkoutCard(iso, sid) {
+  if (iso) { wc.iso = iso; wc.sid = sid; }
+  const ss = (plan(wc.iso).s || []).find(z => z.id === wc.sid), run = ss && ['run', 'test', 'stair'].includes(ss.kind), l = ss ? sessLog(wc.iso, ss.id) : {};
+  sheet.innerHTML = `${sheetTop(run ? 'Condividi la corsa' : 'Condividi l\'allenamento')}
+    <div class="chips" style="margin:8px 0 10px"><button type="button" data-wcbg="1" aria-pressed="${wc.bg === 'foto'}">Anteprima su foto</button></div>
+    <div class="rcprev ${wc.bg === 'foto' ? 'photo' : ''}"><img id="wcImg" alt="Anteprima della scheda"></div>
+    <p class="obhint">PNG con sfondo trasparente: mettilo nelle storie sopra una tua foto.${run && !(l.gpx && l.gpx.trk) ? ' Per avere anche il percorso sulla mappa, reimporta il file GPX della corsa.' : ''}</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px"><button class="btn" data-wcshare="1">Condividi</button><button class="btn light" data-wcdl="1">Scarica PNG</button></div>`;
+  sheet.classList.add('on'); scrim.classList.add('on');
+  const c = await wcDraw(), im = document.getElementById('wcImg'); if (c && im) im.src = c.toDataURL('image/png');
+}
+sheet.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.wcbg) { wc.bg = wc.bg === 'foto' ? 'scacchi' : 'foto'; openWorkoutCard(); }
+  else if (b.dataset.wcdl || b.dataset.wcshare) {
+    const c = await wcDraw(); if (!c) return; const blob = await new Promise(r => c.toBlob(r, 'image/png')), name = `100k-${wc.iso}-${wc.sid}.png`, file = new File([blob], name, {type: 'image/png'});
+    if (b.dataset.wcshare && navigator.canShare && navigator.canShare({files: [file]})) { try { await navigator.share({files: [file], title: 'Il mio allenamento su 100K'}); return; } catch (err) { if (err && err.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('PNG salvato ✓');
+  }
+});
+
 /* ================= render e navigazione ================= */
 function render() {
   renderTick++;
@@ -3831,6 +3962,7 @@ viewEl.addEventListener('click', e => {
   else if (b.dataset.act === 'pushoff') { if (confirm('Spengo le notifiche su questo telefono?')) disablePush(); }
   else if (b.dataset.stage) { const keep = document.getElementById('mapwrap'), sx = keep && keep.scrollLeft, sy = keep && keep.scrollTop; mapOpen = b.dataset.stage === 'x' || +b.dataset.stage === mapOpen ? null : +b.dataset.stage; render(); const w = document.getElementById('mapwrap'); if (w && keep) { w.scrollLeft = sx; w.scrollTop = sy; } }
   else if (b.dataset.fit !== undefined) exportStrava(cur, b.dataset.fit);
+  else if (b.dataset.wcard !== undefined) openWorkoutCard(b.dataset.iso || cur, b.dataset.wcard);
   else if (b.dataset.dur !== undefined) {
     const s = editSess(cur, b.dataset.dur), v = prompt('Quanto è durata la seduta, in minuti?', num(s.dur) || '');
     if (v === null) return; const m = num(v); s.dur = m && m > 0 && m < 600 ? Math.round(m) : null; if (!s.dur) delete s.dur; queueSave(cur); render();
