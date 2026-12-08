@@ -546,7 +546,7 @@ const IMG = {shoe: 'g_shoe', kettle: 'g_kettle', dumbbell: 'g_dumbbell', heart: 
 const FACES = ['me','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12'];
 let avatar = 'me';
 try { const a = localStorage.getItem('scheda100k-avatar2'); if (FACES.includes(a)) avatar = a; } catch (e) {}
-const AV = '20261208b';
+const AV = '20261208c';
 let avatarImg = null; try { avatarImg = localStorage.getItem('scheda100k-avimg'); } catch (e) {}
 const ico = (name, cls = '') => name === 'avatar' && !avatarImg && !isOwner ? `<img class="${cls}" src="em/anon.png?v=${AV}" alt="" draggable="false">` : name === 'avatar' && avatarImg ? `<img class="${cls}" src="${avatarImg}" alt="" draggable="false">` : `<img class="${cls}" src="em/${name === 'avatar' ? avatar : (/^(g_|m_|f_)/.test(name) ? name : (IMG[name] || 'sparkles'))}.png?v=${AV}" alt="" draggable="false">`;
 
@@ -1267,7 +1267,8 @@ const PLYO12 = [['pogo','Pogo jumps 3 × 20'],['skip','Skip A 3 × 20 m'],['box'
 const PLYO34 = [['pogo','Pogo jumps 3 × 25'],['skip','Skip A 3 × 20 m'],['box','Salti sul box 4 × 5'],['lungo','Salto in lungo da fermo 3 × 4'],['mono','Saltelli su una gamba 3 × 8 per gamba'],['bound','Bounding 3 × 20 m']];
 const QUAL = {
   1: {t: 'Salite 8 × 45"', km: 7, min: 45, steps: ["15' di riscaldamento in Z1-Z2", '8 × 45" in salita al 6-8%, sforzo 9 su 10', 'Recupero scendendo camminando (circa 1\'30")', "10' di defaticamento in Z1"]},
-  2: {t: "Soglia 3 × 8'", km: 8, min: 55, steps: ["15' di riscaldamento e 4 allunghi da 20\"", "3 × 8' in Z4 (161-171 bpm), circa 6:00-6:10/km", "2' di corsa lentissima tra una e l'altra", "10' di defaticamento"]},
+  // le bpm seguono la soglia del test (ownerZ), non più numeri fissi
+  2: {t: "Soglia 3 × 8'", km: 8, min: 55, get steps() { const z = ownerZ()[3]; return ["15' di riscaldamento e 4 allunghi da 20\"", `3 × 8' in Z4 (${z[0]}-${Math.min(z[1], z[0] + 9)} bpm), circa 5:45-6:00/km: comanda la FC, non il passo`, "2' di corsa lentissima tra una e l'altra", "10' di defaticamento"]; }},
   3: {t: '6 × 800 m', km: 8.5, min: 55, steps: ["15' di riscaldamento e 4 allunghi", '6 × 800 m in piano a ritmo 5 km (circa 5:35-5:45/km)', "Recupero 2' camminando o al trotto", "10' di defaticamento"]},
   4: {t: "40' Z2 + 6 allunghi", km: 6.5, min: 45, steps: ["40' in Z2", '6 allunghi da 20" in progressione', "1' di camminata tra uno e l'altro"]}
 };
