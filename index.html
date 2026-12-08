@@ -78,6 +78,7 @@ nav.tabs a[aria-current=page]{background:light-dark(#fff,rgba(255,255,255,.12));
 .vo2hero{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:center;margin:14px 0 10px;padding:14px;border-radius:24px;background:radial-gradient(120% 120% at 10% 50%,var(--t) 0%,transparent 70%),var(--field)}.vo2hero img{width:84px;height:84px;filter:drop-shadow(0 10px 12px rgba(200,60,110,.25))}.vo2hero b{display:block;font-size:40px;font-weight:800;letter-spacing:-.03em;line-height:1}.vo2hero b small{font-size:13px;font-weight:700;color:var(--soft);letter-spacing:0}.vo2hero span{display:block;font-size:13px;color:var(--soft);font-weight:600;margin-top:4px}.vo2hero em{display:block;font-style:normal;font-size:13px;font-weight:700;color:var(--a);margin-top:4px}
 .vo2bar{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 2px 14px}.vo2bar span{text-align:center}.vo2bar i{display:block;height:8px;border-radius:5px;background:var(--field)}.vo2bar span.on i{background:linear-gradient(90deg,#ff7aa2,#e0244a);box-shadow:0 2px 8px rgba(224,36,74,.35)}.vo2bar small{display:block;font-size:10.5px;font-weight:700;color:var(--soft);margin-top:5px}.vo2bar span.on small{color:var(--ink)}
 .fitdesc{white-space:pre-wrap;font:600 13.5px/1.5 inherit;font-family:inherit;background:var(--field);border-radius:16px;padding:12px 14px;margin:4px 0 0;max-height:220px;overflow:auto}
+.fmhead{margin:4px 0 8px}.fmstate{display:flex;align-items:baseline;gap:8px}.fmstate b{font-size:22px;font-weight:800;letter-spacing:-.02em}.fmstate span{font-size:13px;font-weight:700;color:var(--soft)}.fmhead p{margin:4px 0 8px;font-size:14px;line-height:1.45}.fmkeys{display:flex;gap:14px}.fmk{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--soft)}.fmk b{color:var(--ink)}.fmk i{width:12px;height:4px;border-radius:2px}
 .vo2p{font-size:14px;line-height:1.5;color:var(--ink);margin:0 4px 10px}
 .tile .tl .okm{flex:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(160deg,#5fe07f,#2fb350) center/100% no-repeat;box-shadow:0 2px 5px rgba(47,179,80,.35),inset 0 1px 0 rgba(255,255,255,.45);position:relative}.tile .tl .okm::after{content:'';position:absolute;left:6.5px;top:3.5px;width:3.5px;height:7.5px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .tile img.il{position:absolute;right:-6%;top:54%;transform:translateY(-50%) rotate(-4deg);width:min(56%,124px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 12px 14px rgba(30,50,90,.22))}
@@ -544,7 +545,7 @@ const IMG = {shoe: 'g_shoe', kettle: 'g_kettle', dumbbell: 'g_dumbbell', heart: 
 const FACES = ['me','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12'];
 let avatar = 'me';
 try { const a = localStorage.getItem('scheda100k-avatar2'); if (FACES.includes(a)) avatar = a; } catch (e) {}
-const AV = '20261201a';
+const AV = '20261208a';
 let avatarImg = null; try { avatarImg = localStorage.getItem('scheda100k-avimg'); } catch (e) {}
 const ico = (name, cls = '') => name === 'avatar' && !avatarImg && !isOwner ? `<img class="${cls}" src="em/anon.png?v=${AV}" alt="" draggable="false">` : name === 'avatar' && avatarImg ? `<img class="${cls}" src="${avatarImg}" alt="" draggable="false">` : `<img class="${cls}" src="em/${name === 'avatar' ? avatar : (/^(g_|m_|f_)/.test(name) ? name : (IMG[name] || 'sparkles'))}.png?v=${AV}" alt="" draggable="false">`;
 
@@ -1330,14 +1331,31 @@ const dayLog = iso => work[iso] || logs[iso] || {date: iso, s: {}};
 const sessLog = (iso, sid) => (dayLog(iso).s || {})[sid] || {};
 function editDay(iso) { if (!work[iso]) work[iso] = JSON.parse(JSON.stringify(logs[iso] || {date: iso, s: {}})); work[iso].s = work[iso].s || {}; return work[iso]; }
 function editSess(iso, sid) { const d = editDay(iso); d.s[sid] = d.s[sid] || {}; return d.s[sid]; }
-function queueSave(iso) { clearTimeout(timers[iso]); timers[iso] = setTimeout(() => flush(iso), 1100); }
+function queueSave(iso) { clearTimeout(timers[iso]); draftKeep(iso); timers[iso] = setTimeout(() => { delete timers[iso]; flush(iso); }, 1100); }
+// bozze sul telefono: se Android chiude l'app mentre sei su Instagram, alla riapertura le serie scritte ci sono ancora
+const DRAFT = () => 'scheda100k-draft-' + (myUid || 'local');
+function draftAll() { try { return JSON.parse(localStorage.getItem(DRAFT()) || '{}'); } catch (e) { return {}; } }
+function draftKeep(iso) { try { const a = draftAll(); a[iso] = {t: Date.now(), d: work[iso]}; localStorage.setItem(DRAFT(), JSON.stringify(a)); } catch (e) {} }
+function draftDone(iso, ft) { try { const a = draftAll(); if (a[iso] && a[iso].t <= ft) { delete a[iso]; localStorage.setItem(DRAFT(), JSON.stringify(a)); } } catch (e) {} }
+function flushAll() { for (const iso of Object.keys(timers)) { clearTimeout(timers[iso]); delete timers[iso]; flush(iso); } }
+let draftsDone = false;
+function restoreDrafts() {
+  if (draftsDone) return; draftsDone = true; const a = draftAll(); let n = 0;
+  for (const [iso, x] of Object.entries(a)) {
+    if (!x || !x.d) continue; const at = logs[iso] && logs[iso].at ? Date.parse(logs[iso].at) : 0;
+    if (x.t > at + 500 && JSON.stringify(x.d) !== JSON.stringify(logs[iso] || null)) { work[iso] = x.d; queueSave(iso); n++; } else { delete a[iso]; }
+  }
+  try { localStorage.setItem(DRAFT(), JSON.stringify(a)); } catch (e) {}
+  if (n) { toast('Ho recuperato le serie non ancora salvate ✓'); safeRender(); }
+}
 function flush(iso) {
   const d = work[iso]; if (!d) return;
   d.date = iso; d.w = weekOf(iso); d.at = new Date().toISOString();
-  const copy = JSON.parse(JSON.stringify(d));
-  if (mode !== 'db') { logs[iso] = copy; delete work[iso]; lsSave(); toast('Salvato sul telefono'); return; }
+  const snap = JSON.stringify(d), copy = JSON.parse(snap), ft = Date.now();
+  if (mode !== 'db') { logs[iso] = copy; delete work[iso]; lsSave(); draftDone(iso, ft); toast('Salvato sul telefono'); return; }
   chains[iso] = (chains[iso] || Promise.resolve()).then(() => U().collection('logs').doc(iso).set(fsEnc(copy))).then(() => {
-    logs[iso] = copy; if (work[iso] && JSON.stringify(work[iso]) === JSON.stringify(d)) delete work[iso]; toast('Salvato ✓');
+    // tolgo la bozza solo se nel frattempo non hai scritto altro: prima confrontava l'oggetto con se stesso e buttava le modifiche fatte durante il salvataggio
+    logs[iso] = copy; if (work[iso] && JSON.stringify(work[iso]) === snap) { delete work[iso]; draftDone(iso, ft); } toast('Salvato ✓');
   }).catch(e => { toast(e && e.code === 'quota_exceeded' ? 'Spazio pieno: non salvato' : 'Non salvato, riprovo…', true); setTimeout(() => queueSave(iso), 4000); });
 }
 async function saveBody(iso, data) {
@@ -1850,6 +1868,7 @@ function vProgressi() {
   ${ch('ex', 'kettle', 'str', 'Progressione esercizio', 'Miglior serie di ogni seduta. Per i pesi è il massimale stimato.', `<select class="sel" id="exSel" aria-label="Esercizio">${opts}</select>`)}
   ${ch('ton', 'kettle', 'str', 'Tonnellaggio', 'Kg × ripetizioni per seduta, ogni settimana.', '<div class="legend"><span><i style="background:#5b6b94"></i>Push</span><span><i style="background:#f59e0b"></i>Pull</span><span><i style="background:#7cc520"></i>Lower</span><span><i style="background:#a78bfa"></i>Upper</span></div>')}
   ${ch('pace', 'heart', 'heart', 'Passo in zona 2', `Uscite facili con FC media ${ownerZ()[1][0]}-${ownerZ()[1][1]}. Più va in alto, più il motore cresce.`)}
+  ${ch('form', 'bolt', 'q', 'Forma e fatica', 'La forma (blu) è il carico medio delle ultime 6 settimane, la fatica (arancione) quello degli ultimi 7 giorni. Le barre grigie sono le sedute: un\'ora alla soglia vale 100.', formHead())}
   ${modOn('run') ? ch('vo2', 'lungs', 'heart', 'VO₂max', 'Il tetto del motore aerobico. Valore dell\'orologio se lo inserisci, altrimenti stima dalle corse (media delle ultime 5).') : ''}
   ${ch('long', 'mountain', 'long', 'Lungo del sabato', 'Minuti fatti ogni settimana.')}
   ${ch('kg', 'scale', 'kg', 'Peso corporeo', 'Linea tratteggiata: 92 kg, obiettivo a metà marzo.')}
@@ -2103,6 +2122,51 @@ function line(el, pts, opt) {
   g += `<text x="${pad.l}" y="${H - 6}" font-size="11" font-weight="600" fill="var(--soft)">${esc(short(isoOf(x0)))}</text><text x="${W - pad.r}" y="${H - 6}" text-anchor="end" font-size="11" font-weight="600" fill="var(--soft)">${esc(short(isoOf(x1)))}</text>`;
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.label)}">${g}</svg>`;
 }
+/* ================= forma e fatica: carico giornaliero stile TSS dalla FC (1 ora alla soglia = 100), forma = media 42 giorni, fatica = media 7 giorni ================= */
+function dayLoad(iso) {
+  const {rest} = vo2Hr(), lt = num(profile.lthr) || Math.round(vo2Hr().max * 0.9); let L = 0;
+  for (const ss of plan(iso).s || []) {
+    if (!isDone(iso, ss)) continue; const m = rcMinutes(iso, ss); if (!m) continue;
+    const l = sessLog(iso, ss.id), hr = num(l.hr); let IF;
+    if (['run', 'test', 'stair'].includes(ss.kind)) IF = hr && hr > rest + 10 ? Math.min(1.15, Math.max(0.45, (hr - rest) / (lt - rest))) : ss.kind === 'test' ? 0.95 : ss.kind === 'stair' ? 0.8 : 0.72;
+    else IF = {strength: 0.62, circuit: 0.75, plyo: 0.7, mobility: 0}[ss.kind] ?? 0.6;
+    L += m / 60 * IF * IF * 100;
+  }
+  return L;
+}
+function formSeries() {
+  const ds = Object.keys(logs).filter(d => Object.values(logs[d].s || {}).some(v => v && (v.done || hasData(v)))).sort(); if (!ds.length) return [];
+  // partenza: invece di zero uso la media delle prime due settimane, se no all'inizio risulti sempre "stanchissimo"
+  const t = localToday(), first = []; for (let d = ds[0], i = 0; i < 14 && d <= t; d = addDays(d, 1), i++) first.push(dayLoad(d));
+  let ctl = first.reduce((a, b) => a + b, 0) / Math.max(1, first.length), atl = ctl; const out = [];
+  for (let d = ds[0]; d <= t; d = addDays(d, 1)) { const L = dayLoad(d); ctl += (L - ctl) / 42; atl += (L - atl) / 7; out.push({x: d, ctl, atl, tsb: ctl - atl, L}); }
+  return out;
+}
+function formState() {
+  const f = formSeries(); if (f.length < 7) return null; const a = f[f.length - 1], w = f[Math.max(0, f.length - 8)], ramp = a.ctl - w.ctl, tsb = a.tsb;
+  const st = tsb > 5 ? ['Fresco', 'Hai recuperato: buon momento per una seduta dura o un test.'] : tsb >= -10 ? ['In equilibrio', 'Carico e recupero si bilanciano.'] : tsb >= -30 ? ['In carico', 'Stai costruendo: è la fatica giusta, purché dormi e mangi bene.'] : ['Molto affaticato', 'Tanta fatica accumulata: se le gambe sono pesanti, il prossimo facile fallo più corto.'];
+  return {f, a, ramp, name: st[0], tip: st[1] + (ramp > 7 ? ' La forma sta salendo molto in fretta: occhio al tibiale.' : '')};
+}
+function formChart(el) {
+  const fs = formState(); if (!fs) return emptyC(el, 'Servono almeno 7 giorni di allenamenti segnati.');
+  const W = el.clientWidth, H = el.clientHeight, pad = {l: 34, r: 14, t: 18, b: 24}; if (W < 80 || H < 80) return;
+  const pts = fs.f.slice(-90), n = pts.length, hi = Math.max(10, ...pts.map(p => Math.max(p.ctl, p.atl))) * 1.15;
+  const X = i => pad.l + (W - pad.l - pad.r) * (n === 1 ? 1 : i / (n - 1)), Y = v => H - pad.b - (H - pad.t - pad.b) * v / hi;
+  let g = '';
+  for (let i = 0; i <= 3; i++) { const v = hi * i / 3, y = Y(v); g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pad.l - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--faint)">${Math.round(v)}</text>`; }
+  const bw = Math.max(1.5, (W - pad.l - pad.r) / n * 0.55), mxL = Math.max(1, ...pts.map(p => p.L));
+  g += pts.map((p, i) => p.L ? `<rect x="${X(i) - bw / 2}" y="${H - pad.b - (H - pad.t - pad.b) * 0.35 * p.L / mxL}" width="${bw}" height="${(H - pad.t - pad.b) * 0.35 * p.L / mxL}" rx="1.5" fill="var(--faint)" opacity=".35"/>` : '').join('');
+  const pl = (k, col, w) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p, i) => X(i) + ',' + Y(p[k])).join(' ')}"/>`;
+  g += pl('atl', '#ff8a3d', 2.2) + pl('ctl', '#2563eb', 3.2);
+  const a = pts[n - 1]; g += `<circle cx="${X(n - 1)}" cy="${Y(a.ctl)}" r="5" fill="#fff" stroke="#2563eb" stroke-width="3"/><circle cx="${X(n - 1)}" cy="${Y(a.atl)}" r="4" fill="#fff" stroke="#ff8a3d" stroke-width="2.5"/>`;
+  g += `<text x="${pad.l}" y="${H - 6}" font-size="11" font-weight="600" fill="var(--soft)">${esc(short(pts[0].x))}</text><text x="${W - pad.r}" y="${H - 6}" text-anchor="end" font-size="11" font-weight="600" fill="var(--soft)">${esc(short(a.x))}</text>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Forma e fatica">${g}</svg>`;
+}
+function formHead() {
+  const fs = formState(); if (!fs) return '';
+  const a = fs.a, k = (c, l, v) => `<span class="fmk"><i style="background:${c}"></i>${l} <b>${Math.round(v)}</b></span>`;
+  return `<div class="fmhead"><div class="fmstate"><b>${esc(fs.name)}</b><span>bilancio ${a.tsb > 0 ? '+' : ''}${Math.round(a.tsb)}</span></div><p>${esc(fs.tip)}</p><div class="fmkeys">${k('#2563eb', 'Forma', a.ctl)}${k('#ff8a3d', 'Fatica', a.atl)}</div></div>`;
+}
 function drawCharts() {
   figs.clear(); chartRO.disconnect();
   const wk = weeksRange(), ws = wk.map(weekStats), labels = wk.map(w => 'S' + w);
@@ -2114,6 +2178,7 @@ function drawCharts() {
     pace: el => { const pts = []; for (const d of Object.keys(logs).sort()) for (const [sid, v] of Object.entries(logs[d].s || {})) { const hr = num(v.hr), m = num(v.min), k = num(v.km); if ((sid === 'z2' || sid === 'long') && hr && hr >= ownerZ()[1][0] && hr <= ownerZ()[1][1] && m && k) pts.push({x: d, y: m / k}); } line(el, pts, {col: '#e0244a', invert: true, fmt: v => paceFmt(v), label: 'Passo in Z2', empty: 'Compila durata, km e FC media delle uscite facili.'}); },
     long: el => bars(el, labels, [{c: '#3b82f6', v: ws.map(s => s.long || 0)}], {outline: ws.map(s => s.longPlan), label: 'Lungo del sabato'}),
     kg: el => line(el, Object.keys(body).sort().filter(k => num(body[k].kg) != null).map(k => ({x: k, y: num(body[k].kg)})), {col: '#7c3aed', ref: 92, label: 'Peso', empty: 'Aggiungi il peso con "+ Misura".'}),
+    form: el => formChart(el),
     vo2: el => { const w = Object.keys(body).sort().filter(k => num(body[k].vo2) != null).map(k => ({x: k, y: num(body[k].vo2)})), r = vo2Runs(), pts = w.length >= 2 ? w : r.map((p, i) => ({x: p.x, y: Math.round(median(r.slice(Math.max(0, i - 4), i + 1).map(q => q.y)) * 10) / 10})); line(el, pts, {col: '#e0507a', label: 'VO2max', fmt: v => fmt(v, 1), empty: 'Servono corse con km, minuti e FC media, oppure il valore dell\'orologio.'}); },
     rhr: el => line(el, Object.keys(body).sort().filter(k => num(body[k].hr) != null).map(k => ({x: k, y: num(body[k].hr)})), {col: '#e0244a', label: 'FC a riposo', empty: 'Aggiungi la FC a riposo con "+ Misura".'}),
     adh: el => bars(el, labels, [{c: '#34c759', v: ws.map(s => s.n ? s.nDone / s.n * 100 : 0)}], {min: 100, label: 'Aderenza'}),
@@ -3451,7 +3516,8 @@ function showUpd() {
   const el = document.createElement('button'); el.id = 'upd'; el.className = 'glass'; el.innerHTML = `${ico('sparkles')}<span><b>Nuova versione dell'app</b><small>Tocca per aggiornare</small></span>`;
   el.onclick = () => location.replace(location.pathname + '?v=' + newVer + location.hash); document.body.appendChild(el);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); else checkVersion(); });
+window.addEventListener('pagehide', flushAll);
 setTimeout(checkVersion, 4000);
 async function exportData() {
   const out = {app: '100K', esportato: new Date().toISOString(), email: userEmail || null, profilo: profile, allenamenti: logs, misure: body, impostazioni: custom};
@@ -3826,7 +3892,7 @@ if (location.hostname === 'localhost') window.__as = (own, prof, cust) => { isOw
 if (location.hostname === 'localhost') window.__ev = s => eval(s);
 (async () => {
   const fb = window.firebase;
-  if (!fb) { mode = 'local'; lsLoad(); isOwner = true; profile = {name: 'Luca', sex: 'm', owner: true}; renderTick++; try { const pp = JSON.parse(localStorage.getItem('scheda100k-profile') || 'null'); if (pp && !pp.owner) { profile = pp; isOwner = false; } } catch (e) {} logsReady = true; toast('Firebase non raggiungibile: salvo sul telefono', true, true); safeRender(); applyPresi(); return; }
+  if (!fb) { mode = 'local'; lsLoad(); setTimeout(restoreDrafts, 300); isOwner = true; profile = {name: 'Luca', sex: 'm', owner: true}; renderTick++; try { const pp = JSON.parse(localStorage.getItem('scheda100k-profile') || 'null'); if (pp && !pp.owner) { profile = pp; isOwner = false; } } catch (e) {} logsReady = true; toast('Firebase non raggiungibile: salvo sul telefono', true, true); safeRender(); applyPresi(); return; }
   fb.initializeApp(FB_CFG);
   const auth = fb.auth(), fs = fb.firestore();
   try { await fs.enablePersistence({synchronizeTabs: true}); } catch (e) {}
@@ -3867,7 +3933,7 @@ if (location.hostname === 'localhost') window.__ev = s => eval(s);
     const onErr = e => { clearTimeout(timer); toast(e && e.code === 'permission-denied' ? 'Permessi mancanti: controlla le regole di Firestore' : 'Salvataggio non raggiungibile', true, true); };
     const fill = (target, snap) => { for (const k of Object.keys(target)) delete target[k]; for (const d of snap.docs) if (d.exists) target[d.id] = d.data(); };
     subs.push(U().collection('logs').onSnapshot({includeMetadataChanges: true}, snap => {
-      fill(logs, snap); for (const k of Object.keys(logs)) fsDec(logs[k]); if (!snap.metadata.fromCache) logsReady = true; if (logsReady && isOwner) setTimeout(applyOwnerImports, 1500);
+      fill(logs, snap); for (const k of Object.keys(logs)) fsDec(logs[k]); if (!snap.metadata.fromCache) { logsReady = true; setTimeout(restoreDrafts, 300); } if (logsReady && isOwner) setTimeout(applyOwnerImports, 1500);
       if (!snap.metadata.fromCache) { clearTimeout(timer); if (toastEl.textContent.startsWith('Sei offline')) toastEl.classList.remove('on'); }
       safeRender(); applyPresi();
     }, onErr));
