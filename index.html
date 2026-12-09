@@ -546,7 +546,7 @@ const IMG = {shoe: 'g_shoe', kettle: 'g_kettle', dumbbell: 'g_dumbbell', heart: 
 const FACES = ['me','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12'];
 let avatar = 'me';
 try { const a = localStorage.getItem('scheda100k-avatar2'); if (FACES.includes(a)) avatar = a; } catch (e) {}
-const AV = '20261208d';
+const AV = '20261209a';
 let avatarImg = null; try { avatarImg = localStorage.getItem('scheda100k-avimg'); } catch (e) {}
 const ico = (name, cls = '') => name === 'avatar' && !avatarImg && !isOwner ? `<img class="${cls}" src="em/anon.png?v=${AV}" alt="" draggable="false">` : name === 'avatar' && avatarImg ? `<img class="${cls}" src="${avatarImg}" alt="" draggable="false">` : `<img class="${cls}" src="em/${name === 'avatar' ? avatar : (/^(g_|m_|f_)/.test(name) ? name : (IMG[name] || 'sparkles'))}.png?v=${AV}" alt="" draggable="false">`;
 
@@ -3868,23 +3868,35 @@ async function wcBodyImg(side, sets) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.vb}">${b.border.map(d => `<path d="${d}" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="3"/>`).join('')}${h}</svg>`;
   return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
 }
+// tutte le righe degli esercizi devono stare nella scheda: se sono tante, omini più piccoli e righe più fitte; i nomi lunghi vanno a capo invece di essere tagliati
+function wcWrap(x, text, maxW, fs) {
+  x.save(); x.font = `600 ${fs}px ${FT}`; const words = text.split(' '), lines = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; } }
+  if (cur) lines.push(cur);
+  if (lines.length > 2) { let l2 = lines.slice(1).join(' '); while (x.measureText(l2 + '…').width > maxW && l2.length > 4) l2 = l2.slice(0, -1); lines.splice(1, lines.length - 1, l2.trim() + '…'); }
+  x.restore(); return lines;
+}
+const WC_FIT = [[600, 30, 72], [540, 30, 66], [470, 28, 60], [410, 27, 54], [350, 25, 48], [300, 24, 44], [260, 22, 40]];
 async function wcStrength(x, iso, ss, av) {
-  const d = wcStrengthData(iso, ss), names = Object.entries(d.by).slice(0, 6);
-  const X = 90, W = 900, H = 250 + 640 + 200 + names.length * 72 + 90, Y = Math.max(40, 960 - H / 2); let y = Y;
+  const d = wcStrengthData(iso, ss), names = Object.entries(d.by), X = 90, W = 900, MAXH = 1840;
+  const f1 = r => r.u === SEC ? `${r.a || ''}"` : r.u === KG ? `${r.b} × ${fmt(r.a, 1)} kg` : r.u === BW ? `${r.b}${r.a ? ` +${fmt(r.a, 1)} kg` : ''}` : r.u === CARRY ? `${fmt(r.a, 1)} kg` : `${r.a || ''}`;
+  const rightOf = rs => { const same = rs.every(r => r.a === rs[0].a && r.b === rs[0].b); return same && rs.length > 1 ? `${rs.length} × ${f1(rs[0]).replace(' × ', ' @ ')}` : rs.length > 1 ? `${rs.length} serie · max ${f1(rs.reduce((m, r) => (r.a || 0) > (m.a || 0) ? r : m, rs[0]))}` : f1(rs[0]); };
+  const lay = ([bh, fs, rh]) => { let lh = 0; const it = names.map(([n, rs]) => { const right = rightOf(rs); x.save(); x.font = `800 ${fs}px ${FT}`; const rw = x.measureText(right).width; x.restore(); const lines = wcWrap(x, n, W - 170 - rw, fs); const h = rh + (lines.length - 1) * Math.round(fs * 1.2); lh += h; return {right, lines, h}; }); return {bh, fs, rh, it, lh, H: 230 + bh + 90 + 150 + 62 + lh + 40}; };
+  let L = null; for (const c of WC_FIT) { L = lay(c); if (L.H <= MAXH) break; }
+  if (L.H > MAXH) { const k = (MAXH - (L.H - L.lh)) / L.lh; L = lay([L.bh, Math.max(18, Math.floor(L.fs * k)), Math.max(30, Math.floor(L.rh * k))]); }
+  const H = L.H, Y = Math.max(40, 960 - H / 2); let y = Y;
   wcGlass(x, X, Y, W, H); wcHead(x, av, X, Y, W, iso, ss.title || 'Pesi'); y += 230;
-  const [f, b] = await Promise.all([wcBodyImg('f', d.sets), wcBodyImg('b', d.sets)]), bh = 600, bw = bh / 2;
-  if (f) x.drawImage(f, X + W / 2 - bw - 40, y, bw, bh); if (b) x.drawImage(b, X + W / 2 + 40, y, bw, bh);
-  T(x, 'Fronte', X + W / 2 - bw / 2 - 40, y + bh + 34, {size: 24, w: 600, c: 'rgba(255,255,255,.7)', a: 'center'}); T(x, 'Retro', X + W / 2 + bw / 2 + 40, y + bh + 34, {size: 24, w: 600, c: 'rgba(255,255,255,.7)', a: 'center'});
+  const [f, b] = await Promise.all([wcBodyImg('f', d.sets), wcBodyImg('b', d.sets)]), bh = L.bh, bw = bh / 2, gap = Math.round(40 * bh / 600) + 10;
+  if (f) x.drawImage(f, X + W / 2 - bw - gap, y, bw, bh); if (b) x.drawImage(b, X + W / 2 + gap, y, bw, bh);
+  T(x, 'Fronte', X + W / 2 - bw / 2 - gap, y + bh + 34, {size: 24, w: 600, c: 'rgba(255,255,255,.7)', a: 'center'}); T(x, 'Retro', X + W / 2 + bw / 2 + gap, y + bh + 34, {size: 24, w: 600, c: 'rgba(255,255,255,.7)', a: 'center'});
   y += bh + 90;
   wcStats(x, X, y, W, [['Durata', d.min ? rcTime(d.min) : '–'], ['Volume', d.vol >= 1000 ? fmt(d.vol / 1000, 1) : String(Math.round(d.vol)), d.vol >= 1000 ? 't' : 'kg'], ['Serie', String(d.rows.length)]], true); y += 150;
   x.save(); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(X + 70, y, W - 140, 2); x.restore(); y += 62;
-  const f1 = r => r.u === SEC ? `${r.a || ''}"` : r.u === KG ? `${r.b} × ${fmt(r.a, 1)} kg` : r.u === BW ? `${r.b}${r.a ? ` +${fmt(r.a, 1)} kg` : ''}` : r.u === CARRY ? `${fmt(r.a, 1)} kg` : `${r.a || ''}`;
-  for (const [n, rs] of names) {
-    const same = rs.every(r => r.a === rs[0].a && r.b === rs[0].b), right = same && rs.length > 1 ? `${rs.length} × ${f1(rs[0]).replace(' × ', ' @ ').replace(/^(\d+) @/, '$1 @')}` : rs.length > 1 ? `${rs.length} serie · max ${f1(rs.reduce((m, r) => (r.a || 0) > (m.a || 0) ? r : m, rs[0]))}` : f1(rs[0]);
-    const rw = T(x, right, X + W - 70, y, {size: 30, w: 800, a: 'right'}); let nm = n; x.save(); x.font = `600 30px ${FT}`; while (x.measureText(nm).width > W - 160 - rw && nm.length > 4) nm = nm.slice(0, -2); x.restore();
-    T(x, nm === n ? n : nm.trim() + '…', X + 70, y, {size: 30, w: 600, c: 'rgba(255,255,255,.9)'}); y += 72;
+  for (const r of L.it) {
+    T(x, r.right, X + W - 70, y, {size: L.fs, w: 800, a: 'right'});
+    r.lines.forEach((ln, i) => T(x, ln, X + 70, y + i * Math.round(L.fs * 1.2), {size: L.fs, w: 600, c: 'rgba(255,255,255,.9)'}));
+    y += r.h;
   }
-  if (Object.keys(d.by).length > names.length) T(x, Object.keys(d.by).length - names.length === 1 ? '+ 1 altro esercizio' : `+ altri ${Object.keys(d.by).length - names.length} esercizi`, X + 70, y - 10, {size: 26, w: 600, c: 'rgba(255,255,255,.7)'});
 }
 let wc = {iso: null, sid: null, bg: 'foto'};
 async function wcDraw() {
