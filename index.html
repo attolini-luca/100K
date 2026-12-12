@@ -496,7 +496,7 @@ select.sel{width:100%;height:46px;border-radius:14px;border:0;background:var(--f
 .bdg small{display:block;font-size:11px;text-align:center;margin-top:4px;color:var(--soft)}
 .rccard{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 14px;border-radius:22px;margin:0 0 14px}.rccard img{width:44px;height:44px;object-fit:contain}.rccard small{display:block;color:var(--soft);font-size:13px}
 .rcprev{border-radius:20px;overflow:hidden;background:repeating-conic-gradient(#d9dde4 0 25%,#f3f5f8 0 50%) 0 0/24px 24px;aspect-ratio:9/16;max-height:60vh;margin:0 auto;display:flex;justify-content:center}
-.rcprev.photo{background:linear-gradient(160deg,#5b6b7d 0%,#9a8c7a 45%,#d9a066 75%,#7a4e3a 100%)}.rcprev img{height:100%;width:100%;object-fit:contain}
+.rcprev.wide{aspect-ratio:16/9;max-height:none;width:100%}.rcprev.photo{background:linear-gradient(160deg,#5b6b7d 0%,#9a8c7a 45%,#d9a066 75%,#7a4e3a 100%)}.rcprev img{height:100%;width:100%;object-fit:contain}
 @font-face{font-family:"RC Display";src:url(em/fonts/bebas.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"RC Text";src:url(em/fonts/inter-600.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"RC Text";src:url(em/fonts/inter-800.woff2) format("woff2");font-weight:800;font-display:swap}
@@ -546,7 +546,7 @@ const IMG = {shoe: 'g_shoe', kettle: 'g_kettle', dumbbell: 'g_dumbbell', heart: 
 const FACES = ['me','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12'];
 let avatar = 'me';
 try { const a = localStorage.getItem('scheda100k-avatar2'); if (FACES.includes(a)) avatar = a; } catch (e) {}
-const AV = '20261212a';
+const AV = '20261212b';
 let avatarImg = null; try { avatarImg = localStorage.getItem('scheda100k-avimg'); } catch (e) {}
 const ico = (name, cls = '') => name === 'avatar' && !avatarImg && !isOwner ? `<img class="${cls}" src="em/anon.png?v=${AV}" alt="" draggable="false">` : name === 'avatar' && avatarImg ? `<img class="${cls}" src="${avatarImg}" alt="" draggable="false">` : `<img class="${cls}" src="em/${name === 'avatar' ? avatar : (/^(g_|m_|f_)/.test(name) ? name : (IMG[name] || 'sparkles'))}.png?v=${AV}" alt="" draggable="false">`;
 
@@ -4029,16 +4029,57 @@ async function wcStyleMappa(x, info, av) {
   const m = info.main, cw = (W - 120) / m.length;
   m.forEach(([l, v], i) => { const cx = X + 60 + i * cw; T(x, l, cx, Y + H - 98, {size: 24, w: 600, c: 'rgba(255,255,255,.8)'}); T(x, v, cx, Y + H - 46, {size: 44, w: 800, ls: -1}); });
 }
+// versione orizzontale (1920x1080) della scheda vetro: a sinistra percorso o omini, a destra numeri, grafico ed esercizi
+function wcFitList(x, items, X, Y, W, H) {
+  for (let fs = 30; fs >= 18; fs -= 2) for (const cols of [1, 2]) {
+    const cw = (W - (cols - 1) * 40) / cols, lh = Math.round(fs * 1.22), per = Math.ceil(items.length / cols), colsH = [];
+    const lay = items.map(([n, v]) => { x.save(); x.font = `800 ${fs}px ${FT}`; const vw = x.measureText(v).width; x.restore();
+      if (cols === 1) { const ln = wcWrap(x, n, cw - vw - 30, fs); return {n: ln, v, h: ln.length * lh + Math.round(fs * 0.7), inl: true}; }
+      const ln = wcWrap(x, n, cw, fs); return {n: ln, v, h: (ln.length + 1) * lh + Math.round(fs * 0.6), inl: false}; });
+    for (let c = 0; c < cols; c++) colsH.push(lay.slice(c * per, (c + 1) * per).reduce((a, r) => a + r.h, 0));
+    if (Math.max(...colsH) > H) continue;
+    for (let c = 0; c < cols; c++) { let y = Y + fs; const cx = X + c * (cw + 40);
+      for (const r of lay.slice(c * per, (c + 1) * per)) {
+        r.n.forEach((t, i) => T(x, t, cx, y + i * lh, {size: fs, w: 600, c: 'rgba(255,255,255,.9)'}));
+        if (r.inl) T(x, r.v, cx + cw, y, {size: fs, w: 800, a: 'right'}); else T(x, r.v, cx, y + r.n.length * lh, {size: fs, w: 800});
+        y += r.h; } }
+    return true;
+  }
+  return false;
+}
+async function wcVetroH(x, iso, ss, av) {
+  const X = 60, Y = 60, W = 1800, H = 960, info = wcInfo(iso, ss), RX = X + 930, RW = 800;
+  wcGlass(x, X, Y, W, H); wcHead(x, av, X, Y, W, iso, info.title);
+  const st = (cols, y, big) => wcStats(x, RX - 70, y, RW + 140, cols, big);
+  if (info.run) {
+    const l = sessLog(iso, ss.id), g = l.gpx, km = num(l.km), min = num(l.min), hr = num(l.hr), dp = num(l.dp), pace = km && min ? min / km : null, cad = l.cad || (g && g.cad), hasCh = g && g.ser && g.ser.m.length > 2;
+    const left = g && g.trk ? wcRoute(x, g.trk, X + 70, Y + 240, 800, 660) : hasCh ? wcChart(x, g, X + 70, Y + 330, 800, 480) : false;
+    st([['Distanza', km ? fmt(km, 2).replace(/,?0+$/, '') : '–', 'km'], ['Tempo', min ? rcTime(min) : '–'], ['Passo', pace ? paceFmt(pace) : '–', '/km']], Y + 270, true);
+    x.save(); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(RX, Y + 395, RW, 2); x.restore();
+    st([['FC media', hr ? String(Math.round(hr)) : '–', 'bpm'], ['Dislivello', dp != null ? String(Math.round(dp)) : '0', 'm'], ['Cadenza', cad ? String(cad) : '–', cad ? 'passi' : '']], Y + 460, false);
+    if (hasCh && g.trk) { wcChart(x, g, RX, Y + 570, RW, 210); let lx = RX; [['Battito', '#FF4D6D'], ['Passo', 'rgba(110,170,255,.95)'], ['Altimetria', 'rgba(255,255,255,.5)']].forEach(([n, c]) => { x.save(); x.fillStyle = c; x.beginPath(); x.roundRect(lx, Y + 805, 30, 8, 4); x.fill(); x.restore(); lx += 42; lx += T(x, n, lx, Y + 819, {size: 24, w: 600, c: 'rgba(255,255,255,.85)'}) + 30; }); }
+    if (hasCh) wcZones(x, g, RX, Y + 860, RW);
+    if (!left) T(x, '100K', X + 470, Y + 600, {d: 1, size: 160, w: 400, a: 'center', ls: 6, c: 'rgba(255,255,255,.5)'});
+  } else {
+    const d = wcStrengthData(iso, ss), [f, b] = await Promise.all([wcBodyImg('f', d.sets), wcBodyImg('b', d.sets)]), bh = 640, bw = bh / 2;
+    if (f) x.drawImage(f, X + 470 - bw - 40, Y + 230, bw, bh); if (b) x.drawImage(b, X + 470 + 40, Y + 230, bw, bh);
+    T(x, 'Fronte', X + 470 - bw / 2 - 40, Y + 230 + bh + 36, {size: 24, w: 600, c: 'rgba(255,255,255,.7)', a: 'center'}); T(x, 'Retro', X + 470 + bw / 2 + 40, Y + 230 + bh + 36, {size: 24, w: 600, c: 'rgba(255,255,255,.7)', a: 'center'});
+    st([['Durata', d.min ? rcTime(d.min) : '–'], ['Volume', d.vol >= 1000 ? fmt(d.vol / 1000, 1) : String(Math.round(d.vol)), d.vol >= 1000 ? 't' : 'kg'], ['Serie', String(d.rows.length)]], Y + 270, true);
+    x.save(); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(RX, Y + 395, RW, 2); x.restore();
+    wcFitList(x, info.ex, RX, Y + 425, RW, H - 425 - 50);
+  }
+}
 const WC_STYLES = [['vetro', 'Vetro'], ['mappa', 'Mappa'], ['traccia', 'Traccia'], ['lista', 'Lista'], ['colonna', 'Colonna'], ['capsule', 'Capsule'], ['grafico', 'Grafico']];
 function wcStylesFor(info) {
   return WC_STYLES.filter(([k]) => k === 'mappa' ? !!info.trk : k === 'grafico' ? !!(info.g && info.g.ser && info.g.ser.m.length > 2) : true);
 }
-let wc = {iso: null, sid: null, bg: 'foto', style: (() => { try { return localStorage.getItem('scheda100k-wcstyle') || 'vetro'; } catch (e) { return 'vetro'; } })(), ink: '#ffffff'};
+let wc = {iso: null, sid: null, bg: 'foto', fmt: (() => { try { return localStorage.getItem('scheda100k-wcfmt') || 'v'; } catch (e) { return 'v'; } })(), style: (() => { try { return localStorage.getItem('scheda100k-wcstyle') || 'vetro'; } catch (e) { return 'vetro'; } })(), ink: '#ffffff'};
 async function wcDraw() {
   await rcFontsReady(); const ss = (plan(wc.iso).s || []).find(z => z.id === wc.sid); if (!ss) return null;
-  const av = await rcLoadAvatar(), c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d');
-  const info = wcInfo(wc.iso, ss), ok = wcStylesFor(info).map(z => z[0]), st = ok.includes(wc.style) ? wc.style : 'vetro';
-  if (st === 'vetro') { if (info.run) wcRun(x, wc.iso, ss, sessLog(wc.iso, ss.id), av); else await wcStrength(x, wc.iso, ss, av); }
+  const info = wcInfo(wc.iso, ss), ok = wcStylesFor(info).map(z => z[0]), st = ok.includes(wc.style) ? wc.style : 'vetro', wide = st === 'vetro' && wc.fmt === 'h';
+  const av = await rcLoadAvatar(), c = document.createElement('canvas'); c.width = wide ? 1920 : 1080; c.height = wide ? 1080 : 1920; const x = c.getContext('2d');
+  if (wide) await wcVetroH(x, wc.iso, ss, av);
+  else if (st === 'vetro') { if (info.run) wcRun(x, wc.iso, ss, sessLog(wc.iso, ss.id), av); else await wcStrength(x, wc.iso, ss, av); }
   else await ({mappa: wcStyleMappa, traccia: wcStyleTraccia, lista: wcStyleLista, colonna: wcStyleColonna, capsule: wcStyleCapsule, grafico: wcStyleGrafico}[st])(x, info, av, wc.ink);
   return c;
 }
@@ -4048,10 +4089,10 @@ async function openWorkoutCard(iso, sid) {
   const info = wcInfo(wc.iso, ss), run = info.run, l = sessLog(wc.iso, ss.id), styles = wcStylesFor(info), st = styles.some(z => z[0] === wc.style) ? wc.style : 'vetro';
   sheet.innerHTML = `${sheetTop(run ? 'Condividi la corsa' : 'Condividi l\'allenamento')}
     <div class="chips" style="flex-wrap:wrap;margin:8px 0">${styles.map(([k, n]) => `<button type="button" data-wcs="${k}" aria-pressed="${st === k}">${n}</button>`).join('')}</div>
-    <div class="chips" style="flex-wrap:wrap;margin:0 0 10px">${['vetro', 'mappa'].includes(st) ? '' : [['#ffffff', 'Testo bianco'], ['#101318', 'Testo nero']].map(([v, n]) => `<button type="button" data-wci="${v}" aria-pressed="${wc.ink === v}">${n}</button>`).join('')}
+    <div class="chips" style="flex-wrap:wrap;margin:0 0 10px">${st === 'vetro' ? [['v', 'Verticale'], ['h', 'Orizzontale']].map(([v, n]) => `<button type="button" data-wcf="${v}" aria-pressed="${wc.fmt === v}">${n}</button>`).join('') : ''}${['vetro', 'mappa'].includes(st) ? '' : [['#ffffff', 'Testo bianco'], ['#101318', 'Testo nero']].map(([v, n]) => `<button type="button" data-wci="${v}" aria-pressed="${wc.ink === v}">${n}</button>`).join('')}
       <button type="button" data-wcbg="1" aria-pressed="${wc.bg === 'foto'}">Anteprima su foto</button></div>
-    <div class="rcprev ${wc.bg === 'foto' ? 'photo' : ''}"><img id="wcImg" alt="Anteprima della scheda"></div>
-    <p class="obhint">PNG con sfondo trasparente: mettilo nelle storie sopra una tua foto.${run && !info.trk ? ' Per avere anche il percorso e la mappa, reimporta il file GPX della corsa.' : ''}${st === 'mappa' ? ' Cartina © OpenStreetMap e OpenTopoMap.' : ''}</p>
+    <div class="rcprev ${wc.bg === 'foto' ? 'photo' : ''} ${st === 'vetro' && wc.fmt === 'h' ? 'wide' : ''}"><img id="wcImg" alt="Anteprima della scheda"></div>
+    <p class="obhint">PNG con sfondo trasparente: ${st === 'vetro' && wc.fmt === 'h' ? 'mettilo sopra una foto orizzontale o in un post.' : 'mettilo nelle storie sopra una tua foto.'}${run && !info.trk ? ' Per avere anche il percorso e la mappa, reimporta il file GPX della corsa.' : ''}${st === 'mappa' ? ' Cartina © OpenStreetMap e OpenTopoMap.' : ''}</p>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px"><button class="btn" data-wcshare="1">Condividi</button><button class="btn light" data-wcdl="1">Scarica PNG</button></div>`;
   sheet.classList.add('on'); scrim.classList.add('on');
   const c = await wcDraw(), im = document.getElementById('wcImg'); if (c && im) im.src = c.toDataURL('image/png');
@@ -4061,6 +4102,7 @@ sheet.addEventListener('click', async e => {
   if (b.dataset.wcbg) { wc.bg = wc.bg === 'foto' ? 'scacchi' : 'foto'; openWorkoutCard(); }
   else if (b.dataset.wcs) { wc.style = b.dataset.wcs; try { localStorage.setItem('scheda100k-wcstyle', wc.style); } catch (err) {} openWorkoutCard(); }
   else if (b.dataset.wci) { wc.ink = b.dataset.wci; openWorkoutCard(); }
+  else if (b.dataset.wcf) { wc.fmt = b.dataset.wcf; try { localStorage.setItem('scheda100k-wcfmt', wc.fmt); } catch (err) {} openWorkoutCard(); }
   else if (b.dataset.wcdl || b.dataset.wcshare) {
     const c = await wcDraw(); if (!c) return; const blob = await new Promise(r => c.toBlob(r, 'image/png')), name = `100k-${wc.iso}-${wc.sid}.png`, file = new File([blob], name, {type: 'image/png'});
     if (b.dataset.wcshare && navigator.canShare && navigator.canShare({files: [file]})) { try { await navigator.share({files: [file], title: 'Il mio allenamento su 100K'}); return; } catch (err) { if (err && err.name === 'AbortError') return; } }
